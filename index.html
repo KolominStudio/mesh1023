@@ -148,13 +148,17 @@
         td.highlight-col { background-color: var(--highlight-bg) !important; }
         .highlight-active-cell { outline: 2px solid var(--primary-blue) !important; outline-offset: -2px; z-index: 10; position: relative; background-color: #ffffff !important; color: #000 !important;}
 
-        /* Спец-стили для бейджа оценки в расписании */
+        /* БЕЙДЖИ ОЦЕНОК В РАСПИСАНИИ */
         .student-grade-badge {
-            position: absolute; top: 4px; right: 4px; background: #e0f2fe; color: #007bff;
-            font-size: 10px; font-weight: bold; padding: 2px 5px; border-radius: 4px;
-            border: 1px solid #bae6fd; cursor: pointer; z-index: 5;
+            position: absolute; top: 4px; right: 4px; background: var(--card-bg); color: var(--primary-blue);
+            font-size: 25.2px; font-weight: bold; padding: 0 4px; border-radius: 4px;
+            border: 1px solid var(--border-color); cursor: pointer; z-index: 5; line-height: 1;
         }
-        .student-grade-badge:hover { background: #007bff; color: #fff; }
+        .student-grade-badge:hover { background: var(--bg-gray); }
+        .student-grade-badge.is-test { border: 2px solid #dc2626; color: #dc2626; }
+        .student-grade-badge.is-point::after { content: ""; position: absolute; top: 2px; right: 2px; width: 6px; height: 6px; background: red; border-radius: 50%; }
+        
+        .test-badge { position: absolute; bottom: 4px; right: 4px; background: #dc2626; color: white; font-size: 10px; padding: 2px 6px; border-radius: 4px; cursor: pointer; z-index: 5; font-weight: bold;}
 
         /* ОСТАЛЬНОЕ */
         #dynamic-tooltip { display: none; position: fixed; z-index: 10000; pointer-events: none; flex-direction: column; gap: 5px; }
@@ -434,6 +438,16 @@
                 <div style="font-size:14px; color:var(--text-color); margin-bottom:5px;" id="sg-type">Ответ на уроке</div>
                 <div style="font-size:12px; color:#888; font-style:italic; margin-bottom:15px;" id="sg-comment"></div>
             </div>
+        </div>
+    </div>
+
+    <!-- МОДАЛКА ПРЕДУПРЕЖДЕНИЯ О К/Р -->
+    <div class="modal" id="test-warning-modal">
+        <div class="modal-content" style="padding:20px; text-align:center;">
+            <div style="font-size:40px; margin-bottom:15px;">⚠️</div>
+            <div style="font-weight:bold; font-size:18px; margin-bottom:10px; color:#dc2626;">Контрольная работа</div>
+            <p style="margin-bottom:20px;">В этот день планируется проведение контрольной работы.</p>
+            <button class="btn-solid" style="width:100%;" onclick="closeModal('test-warning-modal')">Понятно</button>
         </div>
     </div>
 
