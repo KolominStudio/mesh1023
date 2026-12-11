@@ -2,8 +2,11 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>МЭШ</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>МЭШ Журнал</title>
+    <script>
+        if (localStorage.getItem('mesh_theme') === 'dark') document.documentElement.style.backgroundColor = '#0f172a';
+    </script>
     <style>
         :root {
             --primary-blue: #007bff;
@@ -13,17 +16,50 @@
             --sidebar-text: #cbd5e1;
             --border-color: #e2e8f0;
             --cell-size: 22px;
+            --text-color: #333;
+            --card-bg: #ffffff;
+            --highlight-bg: #e0f2fe;
+            --highlight-text: #007bff;
         }
+
+        body.dark-theme {
+            --bg-gray: #0f172a;
+            --border-color: #475569;
+            --text-color: #e2e8f0;
+            --card-bg: #1e293b;
+            --highlight-bg: #1e3a8a;
+            --highlight-text: #60a5fa;
+        }
+        body.dark-theme .sidebar { background-color: #0b1120; }
+        body.dark-theme table th { background: #1e293b; color: #cbd5e1; }
+        body.dark-theme table td { background: #0f172a; color: #e2e8f0; }
+        body.dark-theme .student-name { background: #1e293b; color: #fff; }
+        body.dark-theme .modal-content { background: #1e293b; color: #fff; }
+        body.dark-theme .form-control { background: #0f172a; color: #fff; border-color: #475569; }
+        body.dark-theme .settings-section { background: #1e293b; }
+        body.dark-theme .tooltip-grades-box { background: #1e293b; color: #fff; border-color: #475569;}
+        body.dark-theme .tooltip-comment-box { background: #1e293b; color: #fff; border-color: #475569;}
+        body.dark-theme .tt-item { border-bottom-color: #475569; }
+        body.dark-theme .lm-right, body.dark-theme .lm-left { background: #1e293b; }
+        body.dark-theme .hw-textarea { background: #0f172a; color: #fff; border-color: #475569; }
+        body.dark-theme .mark-5, body.dark-theme .mark-4, body.dark-theme .mark-3, body.dark-theme .mark-2, body.dark-theme .mark-Н { color: #fff; }
+        body.dark-theme .highlight-row td { background-color: var(--highlight-bg) !important; }
+        body.dark-theme .highlight-active-cell { background-color: #1e293b !important; color: #fff !important; box-shadow: 0 0 0 2px var(--primary-blue) inset; outline: none; }
+
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-        body { display: flex; flex-direction: column; height: 100vh; background-color: var(--bg-gray); overflow: hidden; }
+        body { display: flex; flex-direction: column; height: 100vh; background-color: var(--bg-gray); overflow: hidden; color: var(--text-color); transition: background-color 0.3s; }
         
-        /* ВЕРХНЯЯ ПАНЕЛЬ (КАК НА ФОТО) */
-        .top-navbar { height: 50px; background: #0d47a1; color: white; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; z-index: 1000; }
+        #auth-screen { position: fixed; inset: 0; background: var(--bg-gray); display: flex; align-items: center; justify-content: center; z-index: 9999; }
+        .auth-box { background: var(--card-bg); padding: 30px; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); width: 100%; max-width: 400px; text-align: center; }
+        .auth-input { width: 100%; padding: 12px; margin-bottom: 15px; border: 1px solid var(--border-color); border-radius: 6px; outline:none; background: var(--bg-gray); color: var(--text-color);}
+        .auth-btn { width: 100%; padding: 12px; background: var(--primary-blue); color: white; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; }
+
+        .top-navbar { height: 50px; background: #0d47a1; color: white; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; z-index: 1000; padding-top: env(safe-area-inset-top); }
         .top-navbar-left { display: flex; align-items: center; gap: 20px; }
         .mesh-logo { font-size: 22px; font-weight: 900; font-style: italic; letter-spacing: -1px; display: flex; align-items: center; gap: 5px;}
         .mesh-logo span { color: #42a5f5; }
         .top-links { display: flex; gap: 15px; font-size: 13px; }
-        .top-links a { color: #e3f2fd; text-decoration: none; display: flex; align-items: center; gap: 5px; cursor: pointer;}
+        .top-links a { color: #e3f2fd; text-decoration: none; cursor: pointer;}
         .top-links a:hover { color: white; }
         .top-navbar-right { display: flex; align-items: center; gap: 15px; font-size: 13px; }
         .icon-btn { background: rgba(255,255,255,0.1); border: none; color: white; width: 30px; height: 30px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; position:relative;}
@@ -31,11 +67,10 @@
         .user-profile { display: flex; align-items: center; gap: 10px; cursor: pointer; }
         .user-profile img, .user-profile .avatar { width: 32px; height: 32px; border-radius: 50%; background: #007bff; display: flex; align-items: center; justify-content: center; font-weight: bold;}
         
-        /* ОСНОВНОЙ КОНТЕНТ */
         .app-body { display: flex; flex: 1; overflow: hidden; }
+        .mobile-menu-btn { display: none; background: transparent; border: none; color: white; font-size: 24px; cursor: pointer; margin-right: 15px;}
 
-        /* БОКОВОЕ МЕНЮ */
-        .sidebar { width: 260px; background-color: var(--sidebar-bg); color: white; display: flex; flex-direction: column; z-index: 100; flex-shrink: 0; transition: transform 0.3s; overflow-y: auto;}
+        .sidebar { width: 260px; background-color: var(--sidebar-bg); color: white; display: flex; flex-direction: column; z-index: 100; flex-shrink: 0; overflow-y: auto; transition: transform 0.3s; padding-bottom: env(safe-area-inset-bottom);}
         .sidebar-header { padding: 15px; border-bottom: 1px solid rgba(255,255,255,0.1); }
         .menu-title { font-size: 10px; text-transform: uppercase; color: #64748b; padding: 15px 20px 5px; font-weight: bold; }
         .menu-item { padding: 10px 20px; display: flex; align-items: center; cursor: pointer; font-size: 13px; color: var(--sidebar-text); transition: 0.2s; justify-content: space-between; }
@@ -43,102 +78,65 @@
         .menu-item-left { display: flex; align-items: center; }
         .menu-item span.icon { margin-right: 10px; }
 
-        .main-content { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+        .main-content { flex: 1; display: flex; flex-direction: column; overflow: hidden; padding-bottom: env(safe-area-inset-bottom);}
         .content-area { flex: 1; overflow-y: auto; padding: 20px; }
 
-        /* РАСПИСАНИЕ */
-        .schedule-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-wrap: wrap; gap: 10px;}
-        .class-selector { padding: 8px; border-radius: 6px; border: 1px solid var(--border-color); font-weight: bold; font-size: 16px; outline:none;}
-        .schedule-list { display: flex; flex-direction: column; gap: 10px; }
-        
-        .lesson-card { background: white; border-radius: 8px; padding: 15px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); border-left: 4px solid var(--primary-blue); position:relative; cursor: default; }
-        .lesson-card.clickable { cursor: pointer; }
-        .lesson-card:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
-        
-        .lesson-hover-actions { display: none; position: absolute; bottom: 10px; right: 10px; gap: 5px; background: white; padding: 5px; border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); border: 1px solid var(--border-color); }
-        .lesson-card:hover .lesson-hover-actions { display: flex; }
-        .lesson-hover-actions button { font-size: 11px; padding: 5px 10px; border: 1px solid var(--primary-blue); background: white; color: var(--primary-blue); border-radius: 4px; cursor: pointer; font-weight: 500; }
-        .lesson-hover-actions button:hover { background: var(--primary-blue); color: white; }
-
-        .lesson-time { color: #64748b; font-size: 12px; font-weight:bold; margin-bottom: 5px;}
-        .lesson-subject { font-weight: bold; font-size: 16px; color: #0d47a1; }
-        .lesson-topic { font-size: 13px; color: #333; margin-top: 5px; }
-        .badge-kr { background: #fee2e2; color: #dc2626; font-size: 11px; padding: 2px 6px; border-radius: 4px; display: inline-block; margin-top: 5px; font-weight:bold; cursor:pointer;}
-
-        /* ЖУРНАЛ */
         .journal-controls { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-wrap: wrap; gap: 10px; }
-        .journal-controls-left { display: flex; gap: 10px; }
-        .btn-mode { background: var(--primary-blue); color: white; border: none; padding: 8px 16px; border-radius: 6px; font-weight: 500; cursor: pointer; display: flex; align-items: center; gap: 5px; font-size: 13px;}
+        .journal-controls-left { display: flex; gap: 10px; align-items: center; flex-wrap: wrap;}
+        .class-selector { padding: 8px; border-radius: 6px; border: 1px solid var(--border-color); font-weight: bold; font-size: 16px; outline:none; background: var(--card-bg); color: var(--text-color);}
         
-        .table-wrapper { overflow: auto; max-height: calc(100vh - 180px); background: white; border-radius: 8px; border: 1px solid var(--border-color); }
-        table { border-collapse: collapse; table-layout: fixed; width: max-content; }
-        th, td { border: 1px solid var(--border-color); text-align: center; padding: 2px; width: var(--cell-size); height: var(--cell-size); min-width: var(--cell-size); max-width: var(--cell-size); font-size: 11px; vertical-align: middle; position: relative; box-sizing: border-box;}
-        th { background: #f8fafc; position: sticky; top: 0; z-index: 5; font-weight: normal; }
+        .table-wrapper { overflow: auto; max-height: calc(100vh - 180px); background: var(--card-bg); border-radius: 8px; border: 1px solid var(--border-color); will-change: transform; }
+        table { border-collapse: separate; border-spacing: 0; table-layout: fixed; width: max-content; }
         
-        .student-name { position: sticky; left: 0; background: white; text-align: left; padding: 0 8px; min-width: 140px; max-width: 140px; z-index: 4; font-weight: normal; font-size: 12px; border-right: 2px solid #cbd5e1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
-        th.student-name { z-index: 6; background: #f8fafc; font-weight: bold; }
+        th, td { border-right: 1px solid var(--border-color); border-bottom: 1px solid var(--border-color); text-align: center; padding: 2px; width: var(--cell-size); height: var(--cell-size); min-width: var(--cell-size); max-width: var(--cell-size); font-size: 11px; vertical-align: middle; position: relative; box-sizing: border-box;}
+        th { background: #f8fafc; position: sticky; top: 0; z-index: 5; font-weight: normal; border-top: 1px solid var(--border-color);}
+        .student-name { position: sticky; left: 0; background: var(--card-bg); text-align: left; padding: 0 8px; min-width: 140px; max-width: 140px; z-index: 4; font-weight: normal; font-size: 12px; border-left: 1px solid var(--border-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
+        th.student-name { z-index: 6; background: #f8fafc; font-weight: bold; color: #333; }
         
         .date-header { font-size: 10px; line-height: 1.1; cursor: pointer; }
         .date-header:hover { background: #e2e8f0; }
         
         .grade-cell { cursor: crosshair; }
         .cell-point::after { content: ""; position: absolute; top: 2px; right: 2px; width: 4px; height: 4px; background: red; border-radius: 50%; }
-        .cell-test { border: 1px solid #dc2626 !important; box-shadow: inset 0 0 0 1px #dc2626; }
-        .mark-5, .mark-4, .mark-3, .mark-2, .mark-Н { color: #333; font-weight: bold; font-size: 12px; }
-        
-        /* Стек оценок в ячейке */
-        .stacked-marks { position: relative; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+        .cell-test { outline: 2px solid #dc2626; outline-offset: -2px; }
+        .mark-5, .mark-4, .mark-3, .mark-2, .mark-Н { color: var(--text-color); font-weight: bold; font-size: 12px; }
 
-        /* НАПРАВЛЯЮЩИЕ */
-        .highlight-row .student-name { background-color: #e0f2fe !important; color: #007bff; }
-        .highlight-row td { background-color: #f0f9ff; }
-        th.highlight-col { background-color: #e0f2fe !important; }
-        td.highlight-col { background-color: #e0f2fe !important; }
-        .highlight-active-cell { outline: 2px solid #007bff !important; outline-offset: -2px; z-index: 10; position: relative; background-color: #ffffff !important;}
+        .highlight-row .student-name { background-color: var(--highlight-bg) !important; color: var(--highlight-text); }
+        .highlight-row td { background-color: var(--highlight-bg); }
+        th.highlight-col { background-color: var(--highlight-bg) !important; }
+        td.highlight-col { background-color: var(--highlight-bg) !important; }
+        .highlight-active-cell { outline: 2px solid var(--primary-blue) !important; outline-offset: -2px; z-index: 10; position: relative; background-color: #ffffff !important; color: #000 !important;}
 
-        /* ТУЛТИП КАК НА ФОТО */
-        #dynamic-tooltip { display: none; position: fixed; z-index: 10000; pointer-events: none; display: flex; flex-direction: column; gap: 5px; }
-        .tooltip-comment-box { background: white; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 15px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-size: 12px; color: #333;}
+        #dynamic-tooltip { display: none; position: fixed; z-index: 10000; pointer-events: none; flex-direction: column; gap: 5px; }
+        .tooltip-comment-box { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 8px; padding: 10px 15px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-size: 12px; color: var(--text-color);}
         .tooltip-comment-box span { color: #64748b; font-size: 10px; display:block; margin-bottom:3px;}
-        .tooltip-grades-box { background: white; border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); overflow: hidden; min-width: 200px;}
-        .tt-header { padding: 10px 15px; font-size: 12px; font-weight: bold; color: #64748b; border-bottom: 1px solid #f1f5f9; }
-        .tt-item { display: flex; align-items: center; padding: 10px 15px; border-bottom: 1px solid #f1f5f9; gap: 15px; }
+        .tooltip-grades-box { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); overflow: hidden; min-width: 200px;}
+        .tt-header { padding: 10px 15px; font-size: 12px; font-weight: bold; color: #64748b; border-bottom: 1px solid var(--border-color); }
+        .tt-item { display: flex; align-items: center; padding: 10px 15px; border-bottom: 1px solid var(--border-color); gap: 15px; }
         .tt-item:last-child { border-bottom: none; }
-        .tt-mark { width: 30px; height: 30px; border: 1px solid #e2e8f0; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: bold; color: #333; }
+        .tt-mark { width: 30px; height: 30px; border: 1px solid var(--border-color); border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: bold; color: var(--text-color); }
         .tt-details { display: flex; flex-direction: column; }
         .tt-type-label { font-size: 10px; color: #94a3b8; }
-        .tt-type { font-size: 13px; color: #333; }
+        .tt-type { font-size: 13px; color: var(--text-color); }
 
-        /* МОДАЛКИ */
         .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; }
         .modal.active { display: flex; }
-        .modal-content { background: white; border-radius: 12px; width: 90%; max-width: 450px; max-height: 90vh; overflow-y: auto; padding: 0; box-shadow: 0 10px 25px rgba(0,0,0,0.2);}
+        .modal-content { background: var(--card-bg); border-radius: 12px; width: 90%; max-width: 450px; max-height: 90vh; overflow-y: auto; padding: 0; box-shadow: 0 10px 25px rgba(0,0,0,0.2); color: var(--text-color);}
         
-        /* МОДАЛКА УРОКА (ШИРОКАЯ) */
         .modal-content.wide { max-width: 1000px; width: 95%; height: 80vh; display: flex; flex-direction: column; padding: 0; }
         .lm-header { display: flex; justify-content: space-between; align-items: center; padding: 20px; border-bottom: 1px solid var(--border-color); }
-        .lm-header-info h2 { font-size: 16px; margin-bottom: 5px; }
-        .lm-header-info p { font-size: 12px; color: #64748b; }
         .lm-body { display: flex; flex: 1; overflow: hidden; }
         .lm-left { flex: 1; border-right: 1px solid var(--border-color); padding: 20px; display: flex; flex-direction: column; }
         .lm-right { flex: 1; padding: 20px; display: flex; flex-direction: column; }
         .lm-title { font-size: 16px; font-weight: bold; margin-bottom: 15px; }
         .lm-content { flex: 1; overflow-y: auto; }
-        .hw-empty-img { text-align: center; margin-bottom: 20px; }
-        .hw-empty-img img { max-width: 200px; }
         .lm-footer { padding: 15px 20px; border-top: 1px solid var(--border-color); text-align: center; }
-        .btn-add-hw { border: 2px solid #cbd5e1; background: white; color: #64748b; padding: 12px 20px; border-radius: 8px; font-size: 14px; cursor: pointer; width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; transition: 0.2s;}
-        .btn-add-hw:hover { border-color: var(--primary-blue); color: var(--primary-blue); background: #f0f9ff; }
-        
-        /* Форма ДЗ */
+        .btn-add-hw { border: 2px solid var(--border-color); background: transparent; color: #64748b; padding: 12px 20px; border-radius: 8px; font-size: 14px; cursor: pointer; width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; transition: 0.2s;}
+        .btn-add-hw:hover { border-color: var(--primary-blue); color: var(--primary-blue); }
         .hw-form { display: flex; flex-direction: column; height: 100%; }
-        .hw-textarea { width: 100%; flex: 1; padding: 15px; border: 1px solid var(--border-color); border-radius: 8px; resize: none; font-size: 14px; outline: none; margin-bottom: 10px; }
-        .hw-files { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
-        .file-chip { background: #f1f5f9; padding: 5px 10px; border-radius: 15px; font-size: 12px; display: flex; align-items: center; gap: 5px; }
-        
-        /* Модалка оценок */
+        .hw-textarea { width: 100%; flex: 1; padding: 15px; border: 1px solid var(--border-color); border-radius: 8px; resize: none; font-size: 14px; outline: none; margin-bottom: 10px; background: var(--bg-gray); color: var(--text-color);}
+
         .gm-header { display: flex; justify-content: space-between; align-items: center; padding: 15px 20px; border-bottom: 1px solid var(--border-color); font-size: 14px; font-weight: 500; flex-wrap: wrap; gap:10px;}
-        .gm-header-title { display: flex; align-items: center; gap: 10px; flex: 1; font-size: 13px; color: #333;}
         .toggle-wrapper { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #64748b; margin-right: 15px;}
         .toggle-switch { position: relative; display: inline-block; width: 36px; height: 20px; }
         .toggle-switch input { opacity: 0; width: 0; height: 0; }
@@ -149,58 +147,70 @@
         .gm-body { padding: 20px; }
         .form-group { margin-bottom: 15px; }
         .form-label { display: block; font-size: 13px; color: #64748b; margin-bottom: 5px; }
-        .form-control { width: 100%; padding: 10px; border: 1px solid var(--border-color); border-radius: 6px; font-size: 14px; color: #333; outline:none; }
+        .form-control { width: 100%; padding: 10px; border: 1px solid var(--border-color); border-radius: 6px; font-size: 14px; color: var(--text-color); outline:none; background: var(--bg-gray);}
         .grades-grid-new { display: flex; gap: 10px; margin-bottom: 15px; align-items: center; }
-        .grade-btn-new { width: 45px; height: 40px; font-size: 16px; font-weight: bold; border: 1px solid var(--border-color); background: white; border-radius: 6px; cursor: pointer; transition: 0.2s; color:#333;}
+        .grade-btn-new { width: 45px; height: 40px; font-size: 16px; font-weight: bold; border: 1px solid var(--border-color); background: var(--card-bg); border-radius: 6px; cursor: pointer; transition: 0.2s; color:var(--text-color);}
         .grade-btn-new:hover { border-color: var(--primary-blue); }
         .grade-btn-new.active { background: var(--primary-blue); color: white; border-color: var(--primary-blue); }
-        .point-toggle { display: flex; align-items: center; gap: 10px; margin-left: 10px; font-size: 13px; }
         .gm-footer { padding: 15px 20px; border-top: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; }
+        
         .btn-text { background: none; border: none; color: var(--primary-blue); cursor: pointer; font-size: 14px; font-weight: 500; }
-        .btn-outline { padding: 8px 16px; border: 1px solid var(--primary-blue); background: white; color: var(--primary-blue); border-radius: 6px; cursor: pointer; font-size: 14px; }
+        .btn-outline { padding: 8px 16px; border: 1px solid var(--primary-blue); background: transparent; color: var(--primary-blue); border-radius: 6px; cursor: pointer; font-size: 14px; }
         .btn-solid { padding: 8px 16px; border: none; background: var(--primary-blue); color: white; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 500; }
         .btn-danger { background: #fee2e2; color: #dc2626; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer; }
 
-        /* Мой класс */
-        .my-class-container { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
-        .parallel-block { margin-bottom: 20px; border-bottom: 1px solid #eee; padding-bottom: 15px; }
-        .parallel-title { font-size: 16px; font-weight: bold; margin-bottom: 10px; }
-        .subject-list { display: flex; flex-wrap: wrap; gap: 10px; }
-        .subject-item { background: #f1f5f9; padding: 10px 15px; border-radius: 6px; font-size: 14px; cursor: pointer; border: 1px solid transparent;}
-        .subject-item:hover { border-color: var(--primary-blue); background: #e0f2fe; }
+        .settings-section { background: var(--card-bg); padding: 20px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);}
+        .settings-section h3 { margin-bottom: 15px; font-size: 16px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px; }
+        .user-list { max-height: 200px; overflow-y: auto; border: 1px solid var(--border-color); border-radius: 6px; margin-bottom: 15px; }
+        .user-row { display: flex; justify-content: space-between; padding: 8px 12px; border-bottom: 1px solid var(--border-color); font-size: 14px; }
+        .form-row { display: flex; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
 
-        .hidden { display: none !important; }
+        @media (max-width: 768px) {
+            .mobile-menu-btn { display: block; }
+            .sidebar { position: fixed; height: 100%; transform: translateX(-100%); }
+            .sidebar.open { transform: translateX(0); }
+            .lm-body { flex-direction: column; overflow-y: auto; }
+            .lm-left { border-right: none; border-bottom: 1px solid var(--border-color); }
+            .modal-content.wide { height: 90vh; max-height: 90vh; }
+            .top-links { display: none; }
+        }
     </style>
 </head>
 <body>
 
     <div id="dynamic-tooltip"></div>
 
-    <!-- ВЕРХНЯЯ ПАНЕЛЬ -->
+    <div id="auth-screen">
+        <div class="auth-box">
+            <h2 style="margin-bottom: 20px; color: #0d47a1;">Вход в МЭШ</h2>
+            <input type="text" id="login-username" class="auth-input" placeholder="Логин">
+            <input type="password" id="login-password" class="auth-input" placeholder="Пароль">
+            <button class="auth-btn" onclick="login()">Войти</button>
+        </div>
+    </div>
+
     <div class="top-navbar">
         <div class="top-navbar-left">
+            <button class="mobile-menu-btn" onclick="toggleMenu()">☰</button>
             <div class="mesh-logo">М<span>ЭШ</span></div>
             <div class="top-links">
                 <a onclick="switchTab('journal')">Кабинет учителя</a>
                 <a>Мое портфолио</a>
                 <a>Библиотека</a>
-                <a>Аналитика и отчетность</a>
-                <a>Еще...</a>
             </div>
         </div>
         <div class="top-navbar-right">
+            <button class="icon-btn" onclick="toggleTheme()" title="Переключить тему">🌓</button>
             <button class="icon-btn">🔔<span class="badge">6</span></button>
-            <button class="icon-btn">✉️</button>
             <div class="user-profile" onclick="switchTab('settings')">
                 <div class="avatar" id="top-user-avatar">Т</div>
-                <span id="top-user-name">Тим</span>
-                <span style="font-size:10px; color:#64b5f6; font-weight:bold;" id="top-user-role">УЧИТЕЛЬ</span>
+                <span id="top-user-name">Гость</span>
+                <span style="font-size:10px; color:#64b5f6; font-weight:bold;" id="top-user-role"></span>
             </div>
         </div>
     </div>
 
     <div class="app-body">
-        <!-- БОКОВОЕ МЕНЮ -->
         <aside class="sidebar" id="sidebar">
             <div class="sidebar-header">
                 <select id="year-select" style="background: #334155; color: white; border: none; padding: 5px; border-radius: 4px; outline: none; width: 100%;"><option>2024 - 2025</option></select>
@@ -212,13 +222,11 @@
             </div>
         </aside>
 
-        <!-- ОСНОВНОЙ КОНТЕНТ -->
         <main class="main-content">
             <div class="content-area" id="content-area"></div>
         </main>
     </div>
 
-    <!-- МОДАЛКА УРОКА / ДОМАШНЕГО ЗАДАНИЯ (ШИРОКАЯ) -->
     <div class="modal" id="lesson-modal">
         <div class="modal-content wide">
             <div class="lm-header">
@@ -234,27 +242,18 @@
                     <div class="lm-content">
                         <div style="border: 1px solid #eee; border-radius: 8px; padding: 10px; display: flex; align-items: center; gap: 10px;">
                             <div style="background: #fff3e0; color: #f57c00; padding: 8px; border-radius: 8px;">📄</div>
-                            <div>
-                                <div style="font-size: 14px; font-weight: 500;">My letters from I to Q</div>
-                                <div style="font-size: 12px; color: #888;">Приложение</div>
-                            </div>
+                            <div><div style="font-size: 14px; font-weight: 500;">Учебник / Приложение</div></div>
                         </div>
-                    </div>
-                    <div class="lm-footer">
-                        <button class="btn-outline" style="width: 100%;">+ Добавить материалы</button>
                     </div>
                 </div>
                 <div class="lm-right">
                     <div class="lm-title">Домашнее задание</div>
-                    <div class="lm-content" id="lm-hw-content">
-                        <!-- Здесь будет либо картинка, либо форма -->
-                    </div>
+                    <div class="lm-content" id="lm-hw-content"></div>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- МОДАЛКА ОЦЕНКИ -->
     <div class="modal" id="grade-modal">
         <div class="modal-content">
             <div class="gm-header">
@@ -301,27 +300,28 @@
                 </div>
             </div>
             <div class="gm-footer">
-                <button class="btn-text" onclick="deleteGrade()" style="color:#dc2626;">Удалить</button>
+                <div style="display:flex; gap:10px;">
+                    <button class="btn-text" onclick="deleteGrade()" style="color:#dc2626;">Удалить</button>
+                    <button class="btn-text" onclick="deleteAllGrades()" style="color:#dc2626; font-size:12px;">Удалить все</button>
+                </div>
                 <div>
                     <button class="btn-outline" onclick="closeModal('grade-modal')">Отмена</button>
-                    <button class="btn-solid" onclick="saveGrade()">Добавить</button>
+                    <button class="btn-solid" onclick="saveGrade()" id="btn-save-grade">Добавить</button>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- МОДАЛКА: ДЕЙСТВИЕ С ДАТОЙ -->
     <div class="modal" id="date-action-modal">
         <div class="modal-content" style="padding:20px;">
             <div style="display:flex; justify-content:space-between; margin-bottom:15px; font-weight:bold;"><span id="da-title">Действие</span><button class="close-btn" onclick="closeModal('date-action-modal')">×</button></div>
             <div style="display:flex; flex-direction:column; gap:10px;">
-                <button class="btn-solid" onclick="openHwOrTestModal('hw')">Задать Домашнее задание</button>
-                <button class="btn-solid" style="background:#dc2626;" onclick="openHwOrTestModal('test')">Назначить Контрольную работу</button>
+                <button class="btn-solid" onclick="openDateActionModalForHW('hw')">Задать Домашнее задание</button>
+                <button class="btn-solid" style="background:#dc2626;" onclick="openDateActionModalForHW('test')">Назначить Контрольную работу</button>
             </div>
         </div>
     </div>
 
-    <!-- МОДАЛКА: ДОБАВЛЕНИЕ К/Р -->
     <div class="modal" id="hw-test-modal">
         <div class="modal-content" style="padding:20px;">
             <div style="display:flex; justify-content:space-between; margin-bottom:15px; font-weight:bold;"><span id="ht-title">Добавить</span><button class="close-btn" onclick="closeModal('hw-test-modal')">×</button></div>
@@ -333,4 +333,4 @@
 
     <script src="index.js"></script>
 </body>
-</html> 
+</html>
