@@ -45,7 +45,6 @@
         body.dark-theme .mark-5, body.dark-theme .mark-4, body.dark-theme .mark-3, body.dark-theme .mark-2, body.dark-theme .mark-Н { color: #fff; }
         body.dark-theme .highlight-row td { background-color: var(--highlight-bg) !important; }
         body.dark-theme .highlight-active-cell { background-color: #1e293b !important; color: #fff !important; box-shadow: 0 0 0 2px var(--primary-blue) inset; outline: none; }
-        
         body.dark-theme .schedule-grid-header { background: #1e293b; }
         body.dark-theme .schedule-time-slot { border-bottom-color: #475569; }
         body.dark-theme .schedule-lesson-card { background: #0f172a; border-color: #475569; }
@@ -285,7 +284,6 @@
         </main>
     </div>
 
-    <!-- МОДАЛКИ -->
     <div class="modal" id="lesson-modal">
         <div class="modal-content wide">
             <div class="lm-header">
@@ -471,6 +469,7 @@
     <div class="modal" id="add-column-modal">
         <div class="modal-content" style="padding:20px;">
             <div style="display:flex; justify-content:space-between; margin-bottom:15px; font-weight:bold;"><span>Добавить столбец</span><button class="close-btn" onclick="closeModal('add-column-modal')">×</button></div>
+            <p style="font-size:12px; color:#888; margin-bottom:10px;">Если дата уже есть в сетке — она не будет продублирована.</p>
             <input type="date" id="new-column-date" class="form-control" style="width:100%; margin-bottom:15px;">
             <button class="btn-solid" style="width:100%;" onclick="saveNewColumn()">Добавить</button>
         </div>
