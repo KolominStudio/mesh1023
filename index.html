@@ -148,6 +148,14 @@
         td.highlight-col { background-color: var(--highlight-bg) !important; }
         .highlight-active-cell { outline: 2px solid var(--primary-blue) !important; outline-offset: -2px; z-index: 10; position: relative; background-color: #ffffff !important; color: #000 !important;}
 
+        /* Спец-стили для бейджа оценки в расписании */
+        .student-grade-badge {
+            position: absolute; top: 4px; right: 4px; background: #e0f2fe; color: #007bff;
+            font-size: 10px; font-weight: bold; padding: 2px 5px; border-radius: 4px;
+            border: 1px solid #bae6fd; cursor: pointer; z-index: 5;
+        }
+        .student-grade-badge:hover { background: #007bff; color: #fff; }
+
         /* ОСТАЛЬНОЕ */
         #dynamic-tooltip { display: none; position: fixed; z-index: 10000; pointer-events: none; flex-direction: column; gap: 5px; }
         .tooltip-comment-box { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 8px; padding: 10px 15px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-size: 12px; color: var(--text-color);}
@@ -271,7 +279,7 @@
         </main>
     </div>
 
-    <!-- МОДАЛКИ -->
+    <!-- МОДАЛКА УРОКА (Учитель) -->
     <div class="modal" id="lesson-modal">
         <div class="modal-content wide">
             <div class="lm-header">
@@ -299,6 +307,35 @@
         </div>
     </div>
 
+    <!-- МОДАЛКА УРОКА (Ученик) -->
+    <div class="modal" id="student-lesson-modal">
+        <div class="modal-content" style="max-width: 600px;">
+            <div class="lm-header">
+                <div class="lm-header-info">
+                    <h2 id="sl-title">Урок</h2>
+                    <p id="sl-date">Дата</p>
+                </div>
+                <button class="close-btn" onclick="closeModal('student-lesson-modal')">×</button>
+            </div>
+            <div class="lm-body" style="padding: 20px; flex-direction: column;">
+                <div style="margin-bottom: 15px;">
+                    <div style="font-size:12px; color:#64748b; text-transform:uppercase; margin-bottom:3px;">Учитель</div>
+                    <div style="font-weight:500;" id="sl-teacher">Не указан</div>
+                </div>
+                <div style="margin-bottom: 15px;">
+                    <div style="font-size:12px; color:#64748b; text-transform:uppercase; margin-bottom:3px;">Тема урока</div>
+                    <div style="font-weight:500;" id="sl-topic">Не указана</div>
+                </div>
+                <div style="flex:1;">
+                    <div style="font-size:12px; color:#64748b; text-transform:uppercase; margin-bottom:3px;">Домашнее задание</div>
+                    <div id="sl-hw-text" style="background:var(--bg-gray); padding:15px; border-radius:8px; white-space:pre-wrap; font-size:14px;">Заданий нет</div>
+                    <div id="sl-hw-files" style="margin-top:10px; display:flex; flex-direction:column; gap:5px;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- МОДАЛКА ОЦЕНКИ (Учитель) -->
     <div class="modal" id="grade-modal">
         <div class="modal-content">
             <div class="gm-header">
@@ -385,6 +422,21 @@
         </div>
     </div>
 
+    <!-- МОДАЛКА ОЦЕНКИ (Ученик) -->
+    <div class="modal" id="student-grade-modal">
+        <div class="modal-content" style="max-width: 350px;">
+            <div class="gm-header" style="justify-content:center;">
+                <div class="gm-header-title" id="sg-header-title" style="text-align:center; flex:none;">Оценка</div>
+                <button class="close-btn" onclick="closeModal('student-grade-modal')" style="position:absolute; right:15px;">×</button>
+            </div>
+            <div class="gm-body" style="text-align:center; padding:30px;">
+                <div id="sg-mark" style="font-size:48px; font-weight:bold; margin-bottom:10px;">5</div>
+                <div style="font-size:14px; color:var(--text-color); margin-bottom:5px;" id="sg-type">Ответ на уроке</div>
+                <div style="font-size:12px; color:#888; font-style:italic; margin-bottom:15px;" id="sg-comment"></div>
+            </div>
+        </div>
+    </div>
+
     <div class="modal" id="date-action-modal">
         <div class="modal-content" style="padding:20px;">
             <div style="display:flex; justify-content:space-between; margin-bottom:15px; font-weight:bold;"><span id="da-title">Действие</span><button class="close-btn" onclick="closeModal('date-action-modal')">×</button></div>
@@ -401,6 +453,15 @@
             <input type="text" id="ht-subject" class="form-control" placeholder="Предмет" style="width:100%; margin-bottom:10px;">
             <textarea id="ht-text" class="form-control" rows="3" placeholder="Текст задания..." style="width:100%; margin-bottom:15px;"></textarea>
             <button class="btn-solid" style="width:100%;" onclick="saveHwOrTest()">Сохранить</button>
+        </div>
+    </div>
+
+    <!-- МОДАЛКА ДОБАВЛЕНИЯ СТОЛБЦА -->
+    <div class="modal" id="add-column-modal">
+        <div class="modal-content" style="padding:20px;">
+            <div style="display:flex; justify-content:space-between; margin-bottom:15px; font-weight:bold;"><span>Добавить столбец</span><button class="close-btn" onclick="closeModal('add-column-modal')">×</button></div>
+            <input type="date" id="new-column-date" class="form-control" style="width:100%; margin-bottom:15px;">
+            <button class="btn-solid" style="width:100%;" onclick="saveNewColumn()">Добавить</button>
         </div>
     </div>
 
