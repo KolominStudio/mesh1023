@@ -21,14 +21,9 @@
             --highlight-bg: #e0f2fe;
             --highlight-text: #007bff;
         }
-
         body.dark-theme {
-            --bg-gray: #0f172a;
-            --border-color: #475569;
-            --text-color: #e2e8f0;
-            --card-bg: #1e293b;
-            --highlight-bg: #1e3a8a;
-            --highlight-text: #60a5fa;
+            --bg-gray: #0f172a; --border-color: #475569; --text-color: #e2e8f0;
+            --card-bg: #1e293b; --highlight-bg: #1e3a8a; --highlight-text: #60a5fa;
         }
         body.dark-theme .sidebar { background-color: #0b1120; }
         body.dark-theme table th { background: #1e293b; color: #cbd5e1; }
@@ -130,9 +125,21 @@
         .student-name { position: sticky; left: 0; background: var(--card-bg); text-align: left; padding: 0 8px; min-width: 140px; max-width: 140px; z-index: 4; font-weight: normal; font-size: 12px; border-left: 1px solid var(--border-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
         th.student-name { z-index: 6; background: #f8fafc; font-weight: bold; color: #333; }
         
-        .date-header { font-size: 10px; line-height: 1.1; cursor: pointer; width: 30px; min-width: 30px; max-width: 30px;}
+        .date-header { font-size: 10px; line-height: 1.1; cursor: pointer; width: 30px; min-width: 30px; max-width: 30px; position: relative;}
         .date-header:hover { background: #e2e8f0; }
         
+        .custom-col-header { background: #fff3e0 !important; color: #b45309 !important; width: 44px !important; min-width: 44px !important; max-width: 44px !important;}
+        .custom-col-cell { background: #fff8e1 !important; }
+        
+        .btn-delete-col {
+            position: absolute; top: 0; right: 0;
+            background: #dc2626; color: white; border: none;
+            font-size: 9px; cursor: pointer; padding: 1px 4px;
+            border-radius: 0 0 0 4px; opacity: 0; transition: opacity 0.2s;
+            z-index: 10;
+        }
+        .date-header:hover .btn-delete-col { opacity: 1; }
+
         .grade-cell { cursor: crosshair; }
         .cell-point::after { content: ""; position: absolute; top: 2px; right: 2px; width: 4px; height: 4px; background: red; border-radius: 50%; }
         .cell-test { outline: 2px solid #dc2626; outline-offset: -2px; }
@@ -144,7 +151,6 @@
         td.highlight-col { background-color: var(--highlight-bg) !important; }
         .highlight-active-cell { outline: 2px solid var(--primary-blue) !important; outline-offset: -2px; z-index: 10; position: relative; background-color: #ffffff !important; color: #000 !important;}
 
-        /* БЕЙДЖИ ОЦЕНОК В РАСПИСАНИИ */
         .student-grade-badge {
             position: absolute; top: 4px; right: 4px; background: var(--card-bg); color: var(--primary-blue);
             font-size: 25.2px; font-weight: bold; padding: 0 4px; border-radius: 4px;
@@ -287,10 +293,7 @@
     <div class="modal" id="lesson-modal">
         <div class="modal-content wide">
             <div class="lm-header">
-                <div class="lm-header-info">
-                    <h2 id="lm-title">Урок</h2>
-                    <p id="lm-date">Дата</p>
-                </div>
+                <div class="lm-header-info"><h2 id="lm-title">Урок</h2><p id="lm-date">Дата</p></div>
                 <button class="close-btn" onclick="closeModal('lesson-modal')">×</button>
             </div>
             <div class="lm-body">
@@ -314,21 +317,12 @@
     <div class="modal" id="student-lesson-modal">
         <div class="modal-content" style="max-width: 600px;">
             <div class="lm-header">
-                <div class="lm-header-info">
-                    <h2 id="sl-title">Урок</h2>
-                    <p id="sl-date">Дата</p>
-                </div>
+                <div class="lm-header-info"><h2 id="sl-title">Урок</h2><p id="sl-date">Дата</p></div>
                 <button class="close-btn" onclick="closeModal('student-lesson-modal')">×</button>
             </div>
             <div class="lm-body" style="padding: 20px; flex-direction: column;">
-                <div style="margin-bottom: 15px;">
-                    <div style="font-size:12px; color:#64748b; text-transform:uppercase; margin-bottom:3px;">Учитель</div>
-                    <div style="font-weight:500;" id="sl-teacher">Не указан</div>
-                </div>
-                <div style="margin-bottom: 15px;">
-                    <div style="font-size:12px; color:#64748b; text-transform:uppercase; margin-bottom:3px;">Тема урока</div>
-                    <div style="font-weight:500;" id="sl-topic">Не указана</div>
-                </div>
+                <div style="margin-bottom: 15px;"><div style="font-size:12px; color:#64748b; text-transform:uppercase; margin-bottom:3px;">Учитель</div><div style="font-weight:500;" id="sl-teacher">Не указан</div></div>
+                <div style="margin-bottom: 15px;"><div style="font-size:12px; color:#64748b; text-transform:uppercase; margin-bottom:3px;">Тема урока</div><div style="font-weight:500;" id="sl-topic">Не указана</div></div>
                 <div style="flex:1;">
                     <div style="font-size:12px; color:#64748b; text-transform:uppercase; margin-bottom:3px;">Домашнее задание</div>
                     <div id="sl-hw-text" style="background:var(--bg-gray); padding:15px; border-radius:8px; white-space:pre-wrap; font-size:14px;">Заданий нет</div>
@@ -349,41 +343,7 @@
                 <div class="form-group">
                     <label class="form-label">Отметка за</label>
                     <select class="form-control" id="gm-type">
-                        <option>Ответ на уроке</option>
-                        <option>Домашнее задание</option>
-                        <option>Контрольная работа</option>
-                        <option>Самостоятельная работа</option>
-                        <option>Практическая работа</option>
-                        <option>Лабораторная работа</option>
-                        <option>Диктант</option>
-                        <option>Изложение</option>
-                        <option>Сочинение</option>
-                        <option>Тест</option>
-                        <option>Зачет</option>
-                        <option>Проект</option>
-                        <option>Реферат</option>
-                        <option>Творческая работа</option>
-                        <option>Решение задач</option>
-                        <option>Работа с картой</option>
-                        <option>Устный счет</option>
-                        <option>Словарный диктант</option>
-                        <option>Математический диктант</option>
-                        <option>Чтение наизусть</option>
-                        <option>Пересказ</option>
-                        <option>Аудирование</option>
-                        <option>Говорение</option>
-                        <option>Письмо</option>
-                        <option>Комплексная работа</option>
-                        <option>Диагностическая работа</option>
-                        <option>Независимая диагностика</option>
-                        <option>ВПР</option>
-                        <option>Пробный экзамен</option>
-                        <option>Итоговое собеседование</option>
-                        <option>Итоговое сочинение</option>
-                        <option>Спортивные нормативы</option>
-                        <option>Творческий конкурс</option>
-                        <option>Олимпиада</option>
-                        <option>Работа в группе</option>
+                        <option>Ответ на уроке</option><option>Домашнее задание</option><option>Контрольная работа</option><option>Самостоятельная работа</option><option>Практическая работа</option><option>Лабораторная работа</option><option>Диктант</option><option>Изложение</option><option>Сочинение</option><option>Тест</option><option>Зачет</option><option>Проект</option><option>Реферат</option><option>Творческая работа</option><option>Решение задач</option><option>Работа с картой</option><option>Устный счет</option><option>Словарный диктант</option><option>Математический диктант</option><option>Чтение наизусть</option><option>Пересказ</option><option>Аудирование</option><option>Говорение</option><option>Письмо</option><option>Комплексная работа</option><option>Диагностическая работа</option><option>Независимая диагностика</option><option>ВПР</option><option>Пробный экзамен</option><option>Итоговое собеседование</option><option>Итоговое сочинение</option><option>Спортивные нормативы</option><option>Творческий конкурс</option><option>Олимпиада</option><option>Работа в группе</option>
                     </select>
                 </div>
                 <div class="form-group">
@@ -468,9 +428,54 @@
 
     <div class="modal" id="add-column-modal">
         <div class="modal-content" style="padding:20px;">
-            <div style="display:flex; justify-content:space-between; margin-bottom:15px; font-weight:bold;"><span>Добавить столбец</span><button class="close-btn" onclick="closeModal('add-column-modal')">×</button></div>
-            <p style="font-size:12px; color:#888; margin-bottom:10px;">Если дата уже есть в сетке — она не будет продублирована.</p>
-            <input type="date" id="new-column-date" class="form-control" style="width:100%; margin-bottom:15px;">
+            <div style="display:flex; justify-content:space-between; margin-bottom:15px; font-weight:bold;">
+                <span>Добавить столбец оценки</span>
+                <button class="close-btn" onclick="closeModal('add-column-modal')">×</button>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Дата</label>
+                <input type="date" id="new-column-date" class="form-control">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Отметка за</label>
+                <select id="new-column-type" class="form-control">
+                    <option>Ответ на уроке</option>
+                    <option>Домашнее задание</option>
+                    <option>Контрольная работа</option>
+                    <option>Самостоятельная работа</option>
+                    <option>Практическая работа</option>
+                    <option>Лабораторная работа</option>
+                    <option>Диктант</option>
+                    <option>Изложение</option>
+                    <option>Сочинение</option>
+                    <option>Тест</option>
+                    <option>Зачет</option>
+                    <option>Проект</option>
+                    <option>Реферат</option>
+                    <option>Творческая работа</option>
+                    <option>Решение задач</option>
+                    <option>Работа с картой</option>
+                    <option>Устный счет</option>
+                    <option>Словарный диктант</option>
+                    <option>Математический диктант</option>
+                    <option>Чтение наизусть</option>
+                    <option>Пересказ</option>
+                    <option>Аудирование</option>
+                    <option>Говорение</option>
+                    <option>Письмо</option>
+                    <option>Комплексная работа</option>
+                    <option>Диагностическая работа</option>
+                    <option>Независимая диагностика</option>
+                    <option>ВПР</option>
+                    <option>Пробный экзамен</option>
+                    <option>Итоговое собеседование</option>
+                    <option>Итоговое сочинение</option>
+                    <option>Спортивные нормативы</option>
+                    <option>Творческий конкурс</option>
+                    <option>Олимпиада</option>
+                    <option>Работа в группе</option>
+                </select>
+            </div>
             <button class="btn-solid" style="width:100%;" onclick="saveNewColumn()">Добавить</button>
         </div>
     </div>
