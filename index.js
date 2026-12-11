@@ -93,23 +93,34 @@ async function initApp() {
 
 async function fetchData() {
     try {
+        const t = Date.now();
         const [dataRes, classesRes, usersRes, subjectsRes] = await Promise.all([
-            fetch(`${API_URL}/data`), fetch(`${API_URL}/classes`), fetch(`${API_URL}/users`), fetch(`${API_URL}/subjects`)
+            fetch(`${API_URL}/data?t=${t}`, { cache: 'no-store' }),
+            fetch(`${API_URL}/classes?t=${t}`, { cache: 'no-store' }),
+            fetch(`${API_URL}/users?t=${t}`, { cache: 'no-store' }),
+            fetch(`${API_URL}/subjects?t=${t}`, { cache: 'no-store' })
         ]);
         if (!dataRes.ok || !usersRes.ok) throw new Error('Ошибка сервера');
 
         const data = await dataRes.json();
-        grades = data.grades || {}; homeworks = data.homeworks || {}; tests = data.tests || {};
+        grades = data.grades || {}; 
+        homeworks = data.homeworks || {}; 
+        tests = data.tests || {};
         customSchedule = data.customSchedule || {};
         customColumns = data.customColumns || [];
         classes = await classesRes.json() || []; 
         allUsers = await usersRes.json() || []; 
         subjectsList = await subjectsRes.json() || [];
-        currentClass = classes.length > 0 ? classes[0] : '';
-        currentSubject = subjectsList.length > 0 ? subjectsList[0] : '';
+        
+        if (!currentClass || !classes.includes(currentClass)) {
+            currentClass = classes.length > 0 ? classes[0] : '';
+        }
+        if (!currentSubject || !subjectsList.includes(currentSubject)) {
+            currentSubject = subjectsList.length > 0 ? subjectsList[0] : '';
+        }
     } catch (e) { 
         console.error('Ошибка загрузки:', e); 
-        alert('КРИТИЧЕСКАЯ ОШИБКА!\n\nНе удалось загрузить данные с сервера.\n\n1. Убедитесь, что сервер запущен (npm start).\n2. Открывайте сайт по адресу http://localhost:3000');
+        alert('КРИТИЧЕСКАЯ ОШИБКА!\n\nНе удалось загрузить данные с сервера.\n\n1. Убедитесь, что сервер запущен (npm start).\n2. Откройте http://localhost:3000');
     }
 }
 
@@ -184,6 +195,7 @@ function switchTab(tab, element) {
     else if (tab === 'student_hw') renderStudentHW();
 }
 
+// --- ЖУРНАЛ ---
 function renderJournal() {
     const content = document.getElementById('content-area');
     if (!currentClass || !currentSubject) {
@@ -192,6 +204,8 @@ function renderJournal() {
     }
     const isTeacher = currentUser.role === 'teacher';
     const students = allUsers.filter(u => u.role === 'student');
+    
+    console.log('renderJournal: customColumns =', customColumns);
     
     const allDatesSet = new Set();
     const today = new Date();
@@ -205,6 +219,7 @@ function renderJournal() {
     customColumns.forEach(cd => allDatesSet.add(cd));
     
     const finalDates = Array.from(allDatesSet).sort();
+    console.log('finalDates:', finalDates);
 
     const monthGroups = {};
     finalDates.forEach(dateStr => {
@@ -277,25 +292,58 @@ function renderJournal() {
 }
 
 async function saveNewColumn() {
-    const date = document.getElementById('new-column-date').value;
-    if(!date) return alert('Выберите дату');
+    const input = document.getElementById('new-column-date');
+    const date = input.value;
+    
+    console.log('=== saveNewColumn START ===');
+    console.log('date:', date);
+    console.log('currentUser.role:', currentUser.role);
+    console.log('customColumns BEFORE:', customColumns);
+    
+    if (!date) return alert('Выберите дату');
+    
     try {
-        const res = await fetch(`${API_URL}/custom-column`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date, requesterRole: currentUser.role }) });
+        const res = await fetch(`${API_URL}/custom-column?t=${Date.now()}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ date, requesterRole: currentUser.role })
+        });
         const data = await res.json();
-        if(data.success) {
-            closeModal('add-column-modal');
-            await fetchData();
-            if (!customColumns.includes(date)) {
-                alert(`ВНИМАНИЕ: дата ${date} не сохранилась на сервере!`);
-                return;
-            }
-            renderJournal();
-        } else {
-            alert('Ошибка: ' + (data.message || 'не удалось добавить столбец'));
+        console.log('Server response:', data);
+        
+        if (!data.success) {
+            return alert('Ошибка сервера: ' + (data.message || 'не удалось добавить столбец'));
         }
-    } catch(e) { alert('Ошибка сети: ' + e.message); }
+        
+        closeModal('add-column-modal');
+        input.value = '';
+        
+        await fetchData();
+        console.log('customColumns AFTER fetch:', customColumns);
+        
+        if (!customColumns.includes(date)) {
+            return alert('ВНИМАНИЕ!\nДата "' + date + '" отсутствует в customColumns после сохранения.\nТекущий список: ' + JSON.stringify(customColumns));
+        }
+        
+        renderJournal();
+        
+        const d = new Date(date + 'T00:00:00');
+        const today = new Date();
+        const startDate = new Date(today.getFullYear(), today.getMonth(), 1);
+        const endDate = new Date(today.getFullYear(), today.getMonth() + 2, 0);
+        
+        if (d >= startDate && d <= endDate) {
+            alert(`✓ Дата "${date}" уже отображается в текущем диапазоне сетки.`);
+        } else {
+            alert(`✓ Столбец "${date}" успешно добавлен!`);
+        }
+    } catch(e) {
+        console.error('saveNewColumn error:', e);
+        alert('Ошибка сети: ' + e.message);
+    }
 }
 
+// --- РАСПИСАНИЕ ---
 function renderSchedule() {
     const content = document.getElementById('content-area');
     if (!currentClass) { content.innerHTML = `<div style="text-align:center; padding:50px;">Нет классов.</div>`; return; }
@@ -795,7 +843,7 @@ function openGradeModal(studentLogin, studentName, date) {
     document.querySelectorAll('.grade-btn-new').forEach(btn => btn.classList.remove('active'));
 
     const cellData = grades[studentLogin] && grades[studentLogin][date] ? grades[studentLogin][date] : [];
-    const validGrades = Array.isArray(cellData) ? cellData.filter(g => !g.subject || g.subject === currentSubject) : [];
+    const validGrades = Array.isArray(cellData) ? cellData.filter(g => !g.subject || g.subject.trim().toLowerCase() === currentSubject.trim().toLowerCase()) : [];
     
     if (validGrades.length > 0) {
         const existing = validGrades[validGrades.length - 1];
@@ -872,7 +920,7 @@ function showTooltip(e, el) {
     const login = el.dataset.login; const date = el.dataset.date;
     if (!login || !date) return;
     const cellData = grades[login] && grades[login][date] ? grades[login][date] : [];
-    const validGrades = Array.isArray(cellData) ? cellData.filter(g => !g.subject || g.subject === currentSubject) : [];
+    const validGrades = Array.isArray(cellData) ? cellData.filter(g => !g.subject || g.subject.trim().toLowerCase() === currentSubject.trim().toLowerCase()) : [];
     if (validGrades.length === 0) return;
     const tip = document.getElementById('dynamic-tooltip');
     const lastGrade = validGrades[validGrades.length - 1];
