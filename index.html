@@ -46,7 +46,6 @@
         body.dark-theme .highlight-row td { background-color: var(--highlight-bg) !important; }
         body.dark-theme .highlight-active-cell { background-color: #1e293b !important; color: #fff !important; box-shadow: 0 0 0 2px var(--primary-blue) inset; outline: none; }
         
-        /* Стили для сетки расписания */
         body.dark-theme .schedule-grid-header { background: #1e293b; }
         body.dark-theme .schedule-time-slot { border-bottom-color: #475569; }
         body.dark-theme .schedule-lesson-card { background: #0f172a; border-color: #475569; }
@@ -87,7 +86,14 @@
         .main-content { flex: 1; display: flex; flex-direction: column; overflow: hidden; padding-bottom: env(safe-area-inset-bottom);}
         .content-area { flex: 1; overflow-y: auto; padding: 20px; }
 
-        /* --- РАСПИСАНИЕ (СЕТКА) --- */
+        /* СТИЛИ ДЛЯ ОЦЕНОК УЧЕНИКА */
+        .grades-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 15px; }
+        .subject-card { background: var(--card-bg); padding: 20px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); cursor: pointer; display: flex; justify-content: space-between; align-items: center; transition: 0.2s; border: 1px solid var(--border-color);}
+        .subject-card:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.15); transform: translateY(-2px); border-color: var(--primary-blue); }
+        .subject-title { font-weight: bold; font-size: 16px; color: var(--text-color); }
+        .subject-avg { font-size: 24px; font-weight: bold; color: var(--primary-blue); }
+
+        /* РАСПИСАНИЕ СЕТКА */
         .schedule-wrapper { display: flex; flex-direction: column; height: calc(100vh - 120px); background: var(--card-bg); border-radius: 8px; border: 1px solid var(--border-color); overflow: hidden; }
         .schedule-header-row { display: grid; grid-template-columns: 60px repeat(6, 1fr); border-bottom: 1px solid var(--border-color); background: var(--card-bg); z-index: 10; }
         .schedule-header-cell { padding: 10px; text-align: center; border-right: 1px solid var(--border-color); font-size: 12px; font-weight: bold; }
@@ -113,7 +119,7 @@
         .schedule-controls { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-wrap: wrap; gap: 10px;}
         .class-selector { padding: 8px; border-radius: 6px; border: 1px solid var(--border-color); font-weight: bold; font-size: 16px; outline:none; background: var(--card-bg); color: var(--text-color);}
         
-        /* --- ЖУРНАЛ --- */
+        /* ЖУРНАЛ */
         .journal-controls { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-wrap: wrap; gap: 10px; }
         .journal-controls-left { display: flex; gap: 10px; align-items: center; flex-wrap: wrap;}
         
@@ -142,7 +148,7 @@
         td.highlight-col { background-color: var(--highlight-bg) !important; }
         .highlight-active-cell { outline: 2px solid var(--primary-blue) !important; outline-offset: -2px; z-index: 10; position: relative; background-color: #ffffff !important; color: #000 !important;}
 
-        /* --- ОСТАЛЬНОЕ --- */
+        /* ОСТАЛЬНОЕ */
         #dynamic-tooltip { display: none; position: fixed; z-index: 10000; pointer-events: none; flex-direction: column; gap: 5px; }
         .tooltip-comment-box { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 8px; padding: 10px 15px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-size: 12px; color: var(--text-color);}
         .tooltip-comment-box span { color: #64748b; font-size: 10px; display:block; margin-bottom:3px;}
@@ -265,7 +271,7 @@
         </main>
     </div>
 
-    <!-- МОДАЛКИ (без изменений) -->
+    <!-- МОДАЛКИ -->
     <div class="modal" id="lesson-modal">
         <div class="modal-content wide">
             <div class="lm-header">
@@ -305,12 +311,40 @@
                     <label class="form-label">Отметка за</label>
                     <select class="form-control" id="gm-type">
                         <option>Ответ на уроке</option>
+                        <option>Домашнее задание</option>
                         <option>Контрольная работа</option>
                         <option>Самостоятельная работа</option>
-                        <option>Домашнее задание</option>
-                        <option>Решение задач</option>
+                        <option>Практическая работа</option>
+                        <option>Лабораторная работа</option>
                         <option>Диктант</option>
+                        <option>Изложение</option>
+                        <option>Сочинение</option>
+                        <option>Тест</option>
+                        <option>Зачет</option>
+                        <option>Проект</option>
+                        <option>Реферат</option>
+                        <option>Творческая работа</option>
+                        <option>Решение задач</option>
+                        <option>Работа с картой</option>
+                        <option>Устный счет</option>
+                        <option>Словарный диктант</option>
+                        <option>Математический диктант</option>
+                        <option>Чтение наизусть</option>
+                        <option>Пересказ</option>
+                        <option>Аудирование</option>
+                        <option>Говорение</option>
+                        <option>Письмо</option>
+                        <option>Комплексная работа</option>
+                        <option>Диагностическая работа</option>
+                        <option>Независимая диагностика</option>
                         <option>ВПР</option>
+                        <option>Пробный экзамен</option>
+                        <option>Итоговое собеседование</option>
+                        <option>Итоговое сочинение</option>
+                        <option>Спортивные нормативы</option>
+                        <option>Творческий конкурс</option>
+                        <option>Олимпиада</option>
+                        <option>Работа в группе</option>
                     </select>
                 </div>
                 <div class="form-group">
