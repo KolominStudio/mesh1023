@@ -9,7 +9,8 @@ const DB_FILE = path.join(__dirname, 'db.json');
 const TEMP_DB_FILE = path.join(__dirname, 'db.json.tmp');
 
 app.use(cors());
-app.use(express.json({ limit: '2mb' }));
+// Увеличен лимит для Base64 файлов
+app.use(express.json({ limit: '10mb' }));
 
 // --- БЕЗОПАСНАЯ РАЗДАЧА ФАЙЛОВ ---
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
@@ -21,7 +22,7 @@ app.use((req, res, next) => {
     next();
 });
 
-// --- ОЧЕРЕДЬ ЗАПИСИ (Мьютекс) ---
+// --- ОЧЕРЕДЬ ЗАПИСИ ---
 let writeQueue = Promise.resolve();
 function safeWriteDB(data) {
     writeQueue = writeQueue.then(() => {
@@ -56,6 +57,7 @@ function initDB() {
             users: defaultUsers, 
             grades: {}, homeworks: {}, tests: {},     
             customSchedule: {}, 
+            customColumns: [], // Для добавления столбцов
             classes: ["4-А", "5-Б", "7-А"],
             subjects: ["Математика", "Русский язык", "Литература", "Окружающий мир"]
         };
@@ -69,6 +71,7 @@ function readDB() {
         if (typeof data.grades !== 'object' || data.grades === null) data.grades = {};
         if (!Array.isArray(data.classes)) data.classes = [];
         if (!Array.isArray(data.subjects)) data.subjects = [];
+        if (!Array.isArray(data.customColumns)) data.customColumns = [];
         
         const validLogins = data.users.map(u => u.login);
         let garbageCollected = false;
@@ -81,7 +84,7 @@ function readDB() {
         if (garbageCollected) safeWriteDB(data);
         return data;
     } catch(e) { 
-        return { users: [], grades: {}, homeworks: {}, tests: {}, customSchedule: {}, classes: [], subjects: [] }; 
+        return { users: [], grades: {}, homeworks: {}, tests: {}, customSchedule: {}, customColumns: [], classes: [], subjects: [] }; 
     } 
 }
 initDB();
@@ -165,12 +168,25 @@ app.post('/api/subjects', (req, res) => {
     const db = readDB(); if (!db.subjects.includes(req.body.subject)) { db.subjects.push(req.body.subject); safeWriteDB(db); } res.json({ success: true });
 });
 
-app.get('/api/data', (req, res) => {
+// Добавление кастомного столбца
+app.post('/api/custom-column', (req, res) => {
+    if (req.body.requesterRole !== 'teacher') return res.status(403).json({ success: false });
+    if (!isValidString(req.body.date, 10)) return res.status(400).json({ success: false });
     const db = readDB();
-    res.json({ grades: db.grades || {}, homeworks: db.homeworks || {}, tests: db.tests || {}, customSchedule: db.customSchedule || {}, subjects: db.subjects || [] });
+    if (!db.customColumns) db.customColumns = [];
+    if (!db.customColumns.includes(req.body.date)) {
+        db.customColumns.push(req.body.date);
+        safeWriteDB(db);
+    }
+    res.json({ success: true });
 });
 
-// ЗАЩИТА: Только учитель может ставить оценки
+app.get('/api/data', (req, res) => {
+    const db = readDB();
+    res.json({ grades: db.grades || {}, homeworks: db.homeworks || {}, tests: db.tests || {}, customSchedule: db.customSchedule || {}, subjects: db.subjects || [], customColumns: db.customColumns || [] });
+});
+
+// Защита: Только учитель может ставить оценки
 app.post('/api/grade', (req, res) => {
     if (req.body.requesterRole !== 'teacher') return res.status(403).json({ success: false, message: 'Только учитель может ставить оценки' });
     if (!isValidLogin(req.body.studentLogin) || !isValidString(req.body.date, 10)) return res.status(400).json({ success: false });
@@ -196,19 +212,19 @@ app.delete('/api/grade/:studentLogin/:date/:index', (req, res) => {
     res.json({ success: true });
 });
 
-// ЗАЩИТА: Только учитель может задавать ДЗ
+// Защита: Только учитель может задавать ДЗ
 app.post('/api/homework', (req, res) => {
     if (req.body.requesterRole !== 'teacher') return res.status(403).json({ success: false, message: 'Только учитель может задавать ДЗ' });
     if (!isValidString(req.body.date, 10) || typeof req.body.text !== 'string' || req.body.text.length > 5000) return res.status(400).json({ success: false });
-    if (!Array.isArray(req.body.files) || req.body.files.length > 10) return res.status(400).json({ success: false });
+    if (!Array.isArray(req.body.files)) return res.status(400).json({ success: false });
 
     const db = readDB();
     if (!db.homeworks[req.body.date]) db.homeworks[req.body.date] = {};
+    // Сохраняем файлы как массив объектов { name: "...", data: "data:...base64" }
     db.homeworks[req.body.date][req.body.subject] = { text: req.body.text, files: req.body.files };
     safeWriteDB(db).then(() => res.json({ success: true }));
 });
 
-// ЗАЩИТА: Только учитель может назначать К/Р
 app.post('/api/test', (req, res) => {
     if (req.body.requesterRole !== 'teacher') return res.status(403).json({ success: false, message: 'Только учитель может назначать К/Р' });
     if (!isValidString(req.body.date, 10) || typeof req.body.text !== 'string' || req.body.text.length > 1000) return res.status(400).json({ success: false });
@@ -218,7 +234,6 @@ app.post('/api/test', (req, res) => {
     safeWriteDB(db).then(() => res.json({ success: true }));
 });
 
-// ЗАЩИТА: Только учитель может менять расписание
 app.post('/api/schedule', (req, res) => {
     if (req.body.requesterRole !== 'teacher') return res.status(403).json({ success: false, message: 'Только учитель может менять расписание' });
     const { date, lesson } = req.body;
