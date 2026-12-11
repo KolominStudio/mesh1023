@@ -6,6 +6,7 @@ let customSchedule = {};
 let classes = [];
 let allUsers = [];
 let subjectsList = [];
+let customColumns = []; // Массив для добавленных столбцов
 let currentClass = '';
 let currentSubject = '';
 let currentScheduleDate = ''; 
@@ -17,18 +18,12 @@ const API_URL = '/api';
 
 function getTodayStr() {
     const d = new Date();
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 function escapeHtml(unsafe) {
     if (typeof unsafe !== 'string') return unsafe || '';
-    return unsafe
-         .replace(/&/g, "&amp;").replace(/</g, "&lt;")
-         .replace(/>/g, "&gt;").replace(/"/g, "&quot;")
-         .replace(/'/g, "&#039;");
+    return unsafe.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -40,14 +35,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     
     const savedUser = sessionStorage.getItem('mesh_currentUser') || localStorage.getItem('mesh_currentUser');
     if (savedUser) { 
-        try {
-            currentUser = JSON.parse(savedUser); 
-            await initApp(); 
-        } catch(e) { 
-            sessionStorage.removeItem('mesh_currentUser');
-            localStorage.removeItem('mesh_currentUser');
-            document.getElementById('auth-screen').style.display = 'flex'; 
-        }
+        try { currentUser = JSON.parse(savedUser); await initApp(); } 
+        catch(e) { sessionStorage.removeItem('mesh_currentUser'); localStorage.removeItem('mesh_currentUser'); document.getElementById('auth-screen').style.display = 'flex'; }
     } 
     else { document.getElementById('auth-screen').style.display = 'flex'; }
 });
@@ -58,12 +47,12 @@ document.addEventListener('keydown', (e) => {
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON' || tag === 'A') return;
     if (document.querySelector('.modal.active')) return;
 
-    if (document.querySelector('.highlight-active-cell')) {
+    if (document.querySelector('.highlight-active-cell') && currentUser.role === 'teacher') {
         if (['2', '3', '4', '5'].includes(e.key)) {
             const cell = document.querySelector('.highlight-active-cell');
             const login = cell.dataset.login;
             const date = cell.dataset.date;
-            if (login && date && currentUser.role === 'teacher') quickSetGrade(login, date, e.key);
+            if (login && date) quickSetGrade(login, date, e.key);
         }
     }
 });
@@ -110,6 +99,7 @@ async function fetchData() {
         const data = await dataRes.json();
         grades = data.grades || {}; homeworks = data.homeworks || {}; tests = data.tests || {};
         customSchedule = data.customSchedule || {};
+        customColumns = data.customColumns || [];
         classes = await classesRes.json() || []; 
         allUsers = await usersRes.json() || []; 
         subjectsList = await subjectsRes.json() || [];
@@ -140,7 +130,7 @@ function logout() {
     localStorage.removeItem('mesh_currentUser'); 
     sessionStorage.removeItem('mesh_currentUser'); 
     grades = {}; homeworks = {}; tests = {}; customSchedule = {};
-    allUsers = []; classes = []; subjectsList = [];
+    allUsers = []; classes = []; subjectsList = []; customColumns = [];
     document.getElementById('auth-screen').style.display = 'flex';
     document.getElementById('content-area').innerHTML = '';
     document.getElementById('sidebar-menu').innerHTML = '';
@@ -183,7 +173,7 @@ function switchTab(tab) {
     else if (tab === 'student_hw') renderStudentHW();
 }
 
-// --- ЖУРНАЛ (Учитель) ---
+// --- ЖУРНАЛ ---
 function renderJournal() {
     const content = document.getElementById('content-area');
     if (!currentClass || !currentSubject) {
@@ -193,24 +183,29 @@ function renderJournal() {
 
     const isTeacher = currentUser.role === 'teacher';
     const students = allUsers.filter(u => u.role === 'student');
-    const dateList = [];
     
+    // Собираем все даты (стандартные + кастомные)
+    const dateList = [];
     const today = new Date();
     const startDate = new Date(today.getFullYear(), today.getMonth(), 1);
     const endDate = new Date(today.getFullYear(), today.getMonth() + 2, 0);
 
     let d = new Date(startDate);
     while (d <= endDate) {
-        const year = d.getFullYear();
-        const month = String(d.getMonth() + 1).padStart(2, '0');
-        const day = String(d.getDate()).padStart(2, '0');
-        dateList.push({ dateStr: `${year}-${month}-${day}`, month: d.getMonth(), dayNum: d.getDate() });
+        dateList.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
         d.setDate(d.getDate() + 1);
     }
+    
+    // Добавляем кастомные столбцы
+    customColumns.forEach(cd => { if (!dateList.includes(cd)) dateList.push(cd); });
+    
+    // Сортируем по дате
+    dateList.sort((a, b) => new Date(a) - new Date(b));
 
+    // Группировка
     const monthGroups = {};
-    dateList.forEach(item => {
-        const monthName = new Date(item.dateStr).toLocaleString('ru-RU', { month: 'long' });
+    dateList.forEach(dateStr => {
+        const monthName = new Date(dateStr).toLocaleString('ru-RU', { month: 'long' });
         if (!monthGroups[monthName]) monthGroups[monthName] = 0;
         monthGroups[monthName]++;
     });
@@ -220,6 +215,7 @@ function renderJournal() {
             <div class="journal-controls-left">
                 <select class="class-selector" onchange="currentClass = this.value; renderJournal()">${classes.map(c => `<option value="${c}" ${c === currentClass ? 'selected' : ''}>${c} класс</option>`).join('')}</select>
                 <select class="class-selector" onchange="currentSubject = this.value; renderJournal()">${subjectsList.map(s => `<option value="${s}" ${s === currentSubject ? 'selected' : ''}>${s}</option>`).join('')}</select>
+                ${isTeacher ? `<button class="btn-outline" onclick="document.getElementById('add-column-modal').classList.add('active')">+ Столбец</button>` : ''}
             </div>
         </div>
         <div class="table-wrapper">
@@ -234,11 +230,12 @@ function renderJournal() {
     }
     html += `</tr><tr>`;
 
-    dateList.forEach(item => {
-        const hasTest = tests[item.dateStr] && tests[item.dateStr][currentSubject];
-        html += `<th class="date-header" onclick="openDateActionModal('${item.dateStr}')">
+    dateList.forEach(dateStr => {
+        const hasTest = tests[dateStr] && tests[dateStr][currentSubject];
+        const dayNum = parseInt(dateStr.split('-')[2]);
+        html += `<th class="date-header" onclick="${isTeacher ? `openDateActionModal('${dateStr}')` : ''}">
             <div style="font-size:10px; margin-bottom:2px;">${hasTest ? '⚠️' : '🏠'}</div>
-            <div>${item.dayNum}</div>
+            <div>${dayNum}</div>
         </th>`;
     });
     html += `</tr></thead><tbody>`;
@@ -246,9 +243,8 @@ function renderJournal() {
     students.forEach((studentObj, rowIndex) => {
         let rowHtml = `<tr class="journal-row" data-row="${rowIndex}"><td class="student-name">${escapeHtml(studentObj.name)}</td>`;
         
-        dateList.forEach((item, colIndex) => {
-            const date = item.dateStr;
-            const cellData = grades[studentObj.login] && grades[studentObj.login][date] ? grades[studentObj.login][date] : [];
+        dateList.forEach((dateStr, colIndex) => {
+            const cellData = grades[studentObj.login] && grades[studentObj.login][dateStr] ? grades[studentObj.login][dateStr] : [];
             const validGrades = Array.isArray(cellData) ? cellData.filter(g => !g.subject || g.subject === currentSubject) : [];
             
             let displayMark = ''; let isPoint = false; let isTest = false;
@@ -262,8 +258,7 @@ function renderJournal() {
             if (isPoint) tdClasses += ' cell-point';
             if (isTest) tdClasses += ' cell-test';
 
-            // ИСПРАВЛЕНИЕ: onclick только для учителя
-            rowHtml += `<td class="${tdClasses}" data-col="${colIndex + 1}" data-login="${studentObj.login}" data-date="${date}"
+            rowHtml += `<td class="${tdClasses}" data-col="${colIndex + 1}" data-login="${studentObj.login}" data-date="${dateStr}"
                         onmouseenter="highlightCell(this, ${colIndex + 1}, ${rowIndex}); showTooltip(event, this)"
                         onmouseleave="removeHighlight(); hideTooltip()" 
                         ${isTeacher ? `onclick="openGradeModalFromCell(this)"` : ''}>
@@ -277,6 +272,19 @@ function renderJournal() {
     content.innerHTML = html;
 }
 
+function saveNewColumn() {
+    const date = document.getElementById('new-column-date').value;
+    if(!date) return alert('Выберите дату');
+    
+    fetch(`${API_URL}/custom-column`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date, requesterRole: currentUser.role }) })
+    .then(r => r.json()).then(data => {
+        if(data.success) {
+            closeModal('add-column-modal');
+            fetchData().then(() => renderJournal());
+        }
+    });
+}
+
 // --- РАСПИСАНИЕ ---
 function renderSchedule() {
     const content = document.getElementById('content-area');
@@ -286,6 +294,7 @@ function renderSchedule() {
     }
 
     const isTeacher = currentUser.role === 'teacher';
+    const isStudent = currentUser.role === 'student';
     
     let d = new Date(currentScheduleDate);
     const day = d.getDay();
@@ -305,6 +314,9 @@ function renderSchedule() {
         });
         monday.setDate(monday.getDate() + 1);
     }
+
+    // Получаем оценки ученика
+    const myGrades = isStudent ? (grades[currentUser.login] || {}) : {};
 
     let html = `
         <div class="schedule-controls">
@@ -340,7 +352,20 @@ function renderSchedule() {
                             let topPos = (hour - 7) * 100;
                             if (topPos < 0) topPos = 0;
 
-                            return `<div class="schedule-lesson-card" style="top: ${topPos + 5}px; height: 90px;">
+                            // Поиск оценки ученика
+                            let gradeBadge = '';
+                            if (isStudent) {
+                                const dayGrades = myGrades[dayObj.dateStr] || [];
+                                const foundGrade = dayGrades.find(g => g.subject === lesson.subject);
+                                if (foundGrade) {
+                                    const color = foundGrade.mark === '5' ? '#16a34a' : foundGrade.mark === '4' ? '#2563eb' : foundGrade.mark === '3' ? '#d97706' : '#dc2626';
+                                    const safeGradeJson = escapeHtml(JSON.stringify(foundGrade));
+                                    gradeBadge = `<div class="student-grade-badge" style="color:${color}" onclick="event.stopPropagation(); showStudentGradeDetail('${safeGradeJson}')">${foundGrade.mark}</div>`;
+                                }
+                            }
+
+                            return `<div class="schedule-lesson-card" style="top: ${topPos + 5}px; height: 90px;" onclick="${isStudent ? `openStudentLessonDetail('${dayObj.dateStr}', '${escapeHtml(lesson.subject)}', '${escapeHtml(lesson.teacher || '')}', '${escapeHtml(lesson.topic || '')}')` : ''}">
+                                ${gradeBadge}
                                 <div class="time">${lesson.time}</div>
                                 <div class="subject">${escapeHtml(lesson.subject)}</div>
                                 <div style="color:#64748b; font-size:9px;">каб. ${escapeHtml(lesson.teacher ? '12' : '')}</div>
@@ -381,6 +406,47 @@ function renderSchedule() {
     content.innerHTML = html;
 }
 
+// --- МОДАЛКА УРОКА ДЛЯ УЧЕНИКА ---
+function openStudentLessonDetail(date, subject, teacher, topic) {
+    document.getElementById('sl-title').innerText = subject;
+    document.getElementById('sl-date').innerText = date.split('-').reverse().join('.');
+    document.getElementById('sl-teacher').innerText = teacher || 'Не указан';
+    document.getElementById('sl-topic').innerText = topic || 'Тема не указана';
+    
+    const hw = homeworks[date] && homeworks[date][subject] ? homeworks[date][subject] : null;
+    const hwText = document.getElementById('sl-hw-text');
+    const hwFiles = document.getElementById('sl-hw-files');
+    
+    if (hw && hw.text) {
+        hwText.innerText = hw.text;
+        hwFiles.innerHTML = '';
+        if (hw.files && hw.files.length > 0) {
+            hw.files.forEach(f => {
+                // Если файл сохранен как объект {name, data}
+                const fileName = f.name || f;
+                const fileData = f.data || '#';
+                hwFiles.innerHTML += `<a href="${fileData}" download="${fileName}" style="display:inline-block; padding:8px 12px; background:var(--primary-blue); color:white; text-decoration:none; border-radius:6px; font-size:12px;">📎 Скачать ${fileName}</a>`;
+            });
+        }
+    } else {
+        hwText.innerText = 'Заданий нет';
+        hwFiles.innerHTML = '';
+    }
+    document.getElementById('student-lesson-modal').classList.add('active');
+}
+
+// --- МОДАЛКА ОЦЕНКИ ДЛЯ УЧЕНИКА ---
+function showStudentGradeDetail(gradeJsonStr) {
+    try {
+        const g = JSON.parse(gradeJsonStr);
+        document.getElementById('sg-mark').innerText = g.mark;
+        document.getElementById('sg-mark').style.color = g.mark === '5' ? '#16a34a' : g.mark === '4' ? '#2563eb' : g.mark === '3' ? '#d97706' : '#dc2626';
+        document.getElementById('sg-type').innerText = g.gradeType || 'Ответ на уроке';
+        document.getElementById('sg-comment').innerText = g.comment ? `"${g.comment}"` : '';
+        document.getElementById('student-grade-modal').classList.add('active');
+    } catch(e) { console.error('Ошибка парсинга оценки', e); }
+}
+
 // --- МОИ ОЦЕНКИ (Ученик) ---
 function renderStudentGrades() {
     const content = document.getElementById('content-area');
@@ -390,7 +456,6 @@ function renderStudentGrades() {
     Object.keys(myGrades).forEach(date => {
         const gradesOnDate = myGrades[date];
         if (!Array.isArray(gradesOnDate)) return;
-        
         gradesOnDate.forEach(g => {
             const subj = g.subject || 'Другой предмет';
             if (!subjectsData[subj]) subjectsData[subj] = { total: 0, count: 0, grades: [] };
@@ -427,9 +492,7 @@ function openSubjectGrades(subject) {
         const list = myGrades[date];
         if (!Array.isArray(list)) return;
         list.forEach(g => {
-            if ((g.subject || 'Другой предмет') === subject) {
-                subjectGrades.push({ date, ...g });
-            }
+            if ((g.subject || 'Другой предмет') === subject) subjectGrades.push({ date, ...g });
         });
     });
 
@@ -547,7 +610,10 @@ function renderHomeworkPane(hwData) {
     } else {
         let filesHtml = '';
         if (hwData.files && hwData.files.length > 0) {
-            filesHtml = `<div class="hw-files" style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:10px;">` + hwData.files.map(f => `<div class="file-chip" style="background:var(--border-color); padding:5px 10px; border-radius:15px; font-size:12px;">📎 ${escapeHtml(f)}</div>`).join('') + `</div>`;
+            filesHtml = `<div class="hw-files" style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:10px;">` + hwData.files.map(f => {
+                const fileName = f.name || f;
+                return `<div class="file-chip" style="background:var(--border-color); padding:5px 10px; border-radius:15px; font-size:12px;">📎 ${escapeHtml(fileName)}</div>`;
+            }).join('') + `</div>`;
             activeLesson.files = [...hwData.files];
         }
         pane.innerHTML = `
@@ -570,10 +636,23 @@ function initHomeworkForm() {
     renderHomeworkPane({ text: '', files: [] }); 
 }
 
+// Чтение файла как Base64 для скачивания учеником
 function handleFileAttach(event) {
-    const files = event.target.files; const container = document.getElementById('lm-files-container');
-    for (let i = 0; i < files.length; i++) { activeLesson.files.push(files[i].name); container.innerHTML += `<div class="file-chip" style="background:var(--border-color); padding:5px 10px; border-radius:15px; font-size:12px; margin-bottom:5px;">📎 ${escapeHtml(files[i].name)}</div>`; }
+    const files = event.target.files;
+    const container = document.getElementById('lm-files-container');
+    for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        if (file.size > 2 * 1024 * 1024) { alert(`Файл ${file.name} слишком большой (макс 2 МБ)`); continue; }
+        
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            activeLesson.files.push({ name: file.name, data: e.target.result });
+            container.innerHTML += `<div class="file-chip" style="background:var(--border-color); padding:5px 10px; border-radius:15px; font-size:12px; margin-bottom:5px;">📎 ${escapeHtml(file.name)}</div>`;
+        };
+        reader.readAsDataURL(file);
+    }
 }
+
 async function saveHomeworkFromModal() {
     const btn = document.getElementById('btn-save-hw'); if(btn) { btn.disabled = true; btn.innerText = 'Сохранение...'; }
     try {
