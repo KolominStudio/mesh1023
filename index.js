@@ -109,7 +109,7 @@ async function fetchData() {
         currentSubject = subjectsList.length > 0 ? subjectsList[0] : '';
     } catch (e) { 
         console.error('Ошибка загрузки:', e); 
-        alert('КРИТИЧЕСКАЯ ОШИБКА!\n\nНе удалось загрузить данные с сервера.\n\n1. Убедитесь, что сервер запущен (npm start).\n2. Открывайте сайт по адресу http://localhost:3000\n3. Не открывайте файл index.html двойным кликом.');
+        alert('КРИТИЧЕСКАЯ ОШИБКА!\n\nНе удалось загрузить данные с сервера.\n\n1. Убедитесь, что сервер запущен (npm start).\n2. Открывайте сайт по адресу http://localhost:3000');
     }
 }
 
@@ -184,35 +184,31 @@ function switchTab(tab, element) {
     else if (tab === 'student_hw') renderStudentHW();
 }
 
-// --- ЖУРНАЛ ---
 function renderJournal() {
     const content = document.getElementById('content-area');
     if (!currentClass || !currentSubject) {
         content.innerHTML = `<div style="text-align:center; padding:50px; color:#64748b;">Нет доступных классов или предметов.</div>`;
         return;
     }
-
     const isTeacher = currentUser.role === 'teacher';
     const students = allUsers.filter(u => u.role === 'student');
     
-    const standardDates = [];
+    const allDatesSet = new Set();
     const today = new Date();
     const startDate = new Date(today.getFullYear(), today.getMonth(), 1);
     const endDate = new Date(today.getFullYear(), today.getMonth() + 2, 0);
-
     let d = new Date(startDate);
     while (d <= endDate) {
-        standardDates.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
+        allDatesSet.add(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
         d.setDate(d.getDate() + 1);
     }
+    customColumns.forEach(cd => allDatesSet.add(cd));
     
-    // Кастомные столбцы рендерим в конце
-    const extraDates = [...new Set(customColumns.filter(cd => !standardDates.includes(cd)))].sort();
-    const finalDates = [...standardDates, ...extraDates];
+    const finalDates = Array.from(allDatesSet).sort();
 
     const monthGroups = {};
-    standardDates.forEach(dateStr => {
-        const monthName = new Date(dateStr).toLocaleString('ru-RU', { month: 'long' });
+    finalDates.forEach(dateStr => {
+        const monthName = new Date(dateStr + 'T00:00:00').toLocaleString('ru-RU', { month: 'long', year: 'numeric' });
         if (!monthGroups[monthName]) monthGroups[monthName] = 0;
         monthGroups[monthName]++;
     });
@@ -235,13 +231,10 @@ function renderJournal() {
     for (const [month, count] of Object.entries(monthGroups)) {
         html += `<th colspan="${count}" class="month-header">${month}</th>`;
     }
-    if (extraDates.length > 0) {
-        html += `<th colspan="${extraDates.length}" class="month-header">Дополнительно</th>`;
-    }
     html += `</tr><tr>`;
 
     finalDates.forEach(dateStr => {
-        const hasTest = tests[dateStr] && tests[dateStr][currentSubject];
+        const hasTest = tests[dateStr] && Object.keys(tests[dateStr]).some(k => k.trim().toLowerCase() === currentSubject.trim().toLowerCase());
         const dayNum = parseInt(dateStr.split('-')[2]);
         html += `<th class="date-header" onclick="${isTeacher ? `openDateActionModal('${dateStr}')` : ''}">
             <div style="font-size:10px; margin-bottom:2px;">${hasTest ? '⚠️' : '🏠'}</div>
@@ -255,13 +248,14 @@ function renderJournal() {
         
         finalDates.forEach((dateStr, colIndex) => {
             const cellData = grades[studentObj.login] && grades[studentObj.login][dateStr] ? grades[studentObj.login][dateStr] : [];
-            const validGrades = Array.isArray(cellData) ? cellData.filter(g => !g.subject || g.subject === currentSubject) : [];
+            const validGrades = Array.isArray(cellData) ? cellData.filter(g => !g.subject || g.subject.trim().toLowerCase() === currentSubject.trim().toLowerCase()) : [];
             
             let displayMark = ''; let isPoint = false; let isTest = false;
             if (validGrades.length > 0) {
-                displayMark = validGrades[validGrades.length - 1].mark;
-                isPoint = validGrades[validGrades.length - 1].isPoint;
-                isTest = validGrades[validGrades.length - 1].gradeType === 'Контрольная работа';
+                const last = validGrades[validGrades.length - 1];
+                displayMark = last.mark;
+                isPoint = last.isPoint;
+                isTest = last.gradeType === 'Контрольная работа';
             }
 
             let tdClasses = 'grade-cell';
@@ -285,73 +279,59 @@ function renderJournal() {
 async function saveNewColumn() {
     const date = document.getElementById('new-column-date').value;
     if(!date) return alert('Выберите дату');
-    
     try {
         const res = await fetch(`${API_URL}/custom-column`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date, requesterRole: currentUser.role }) });
         const data = await res.json();
         if(data.success) {
             closeModal('add-column-modal');
             await fetchData();
+            if (!customColumns.includes(date)) {
+                alert(`ВНИМАНИЕ: дата ${date} не сохранилась на сервере!`);
+                return;
+            }
             renderJournal();
+        } else {
+            alert('Ошибка: ' + (data.message || 'не удалось добавить столбец'));
         }
-    } catch(e) { alert('Ошибка сети'); }
+    } catch(e) { alert('Ошибка сети: ' + e.message); }
 }
 
-// --- РАСПИСАНИЕ ---
 function renderSchedule() {
     const content = document.getElementById('content-area');
-    if (!currentClass) {
-        content.innerHTML = `<div style="text-align:center; padding:50px; color:#64748b;">Нет доступных классов.</div>`;
-        return;
-    }
-
+    if (!currentClass) { content.innerHTML = `<div style="text-align:center; padding:50px;">Нет классов.</div>`; return; }
     const isTeacher = currentUser.role === 'teacher';
     const isStudent = currentUser.role === 'student';
-    
     let d = new Date(currentScheduleDate);
     const day = d.getDay();
-    const diff = d.getDate() - day + (day === 0 ? -6 : 1); 
-    const monday = new Date(d.setDate(diff)); 
-
+    const diff = d.getDate() - day + (day === 0 ? -6 : 1);
+    const monday = new Date(d.setDate(diff));
     const weekDays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
     const dayDates = [];
     for(let i=0; i<6; i++) {
-        const year = monday.getFullYear();
-        const month = String(monday.getMonth() + 1).padStart(2, '0');
-        const dayStr = String(monday.getDate()).padStart(2, '0');
-        dayDates.push({
-            dateStr: `${year}-${month}-${dayStr}`,
-            displayDate: `${dayStr}.${month}`,
-            dayName: weekDays[i]
-        });
+        const year = monday.getFullYear(), month = String(monday.getMonth() + 1).padStart(2, '0'), dayStr = String(monday.getDate()).padStart(2, '0');
+        dayDates.push({ dateStr: `${year}-${month}-${dayStr}`, displayDate: `${dayStr}.${month}`, dayName: weekDays[i] });
         monday.setDate(monday.getDate() + 1);
     }
-
     const myGrades = isStudent ? (grades[currentUser.login] || {}) : {};
-
     let html = `
         <div class="schedule-controls">
             <div style="display:flex; align-items:center; gap:10px;">
                 <div style="font-size:18px; font-weight:bold;">Расписание уроков</div>
                 <div style="display:flex; align-items:center; gap:5px; border:1px solid var(--border-color); padding:5px 10px; border-radius:6px;">
                     <button class="btn-text" onclick="changeWeek(-7)" style="font-size:16px;">‹</button>
-                    <input type="date" value="${currentScheduleDate}" onchange="currentScheduleDate = this.value; renderSchedule()" style="border:none; background:transparent; font-size:14px; outline:none; color:var(--text-color);">
+                    <input type="date" value="${currentScheduleDate}" onchange="currentScheduleDate = this.value; renderSchedule()" style="border:none; background:transparent; font-size:14px; color:var(--text-color);">
                     <button class="btn-text" onclick="changeWeek(7)" style="font-size:16px;">›</button>
                 </div>
             </div>
             ${isTeacher ? `<select class="class-selector" onchange="currentClass = this.value; renderSchedule()">${classes.map(c => `<option value="${c}" ${c === currentClass ? 'selected' : ''}>${c} класс</option>`).join('')}</select>` : ''}
         </div>
-        
         <div class="schedule-wrapper">
             <div class="schedule-header-row">
-                <div class="schedule-header-cell" style="background:var(--card-bg);"></div>
-                ${dayDates.map(d => `<div class="schedule-header-cell">${d.displayDate}<br><span style="font-weight:normal; color:#888;">${d.dayName}</span></div>`).join('')}
+                <div class="schedule-header-cell"></div>
+                ${dayDates.map(dd => `<div class="schedule-header-cell">${dd.displayDate}<br><span style="font-weight:normal; color:#888;">${dd.dayName}</span></div>`).join('')}
             </div>
             <div class="schedule-body-grid">
-                <div class="schedule-time-col">
-                    ${['07:00','08:00','09:00','10:00','11:00','12:00','13:00','14:00','15:00'].map(t => `<div class="schedule-time-slot">${t}</div>`).join('')}
-                </div>
-                
+                <div class="schedule-time-col">${['07:00','08:00','09:00','10:00','11:00','12:00','13:00','14:00','15:00'].map(t => `<div class="schedule-time-slot">${t}</div>`).join('')}</div>
                 ${dayDates.map(dayObj => {
                     const lessons = (customSchedule[dayObj.dateStr] || []).filter(l => l.classId === currentClass);
                     return `<div class="schedule-day-col">
@@ -359,45 +339,39 @@ function renderSchedule() {
                             let hour = 8;
                             const timeMatch = lesson.time.match(/(\d{1,2}):/);
                             if (timeMatch) hour = parseInt(timeMatch[1]);
-                            
                             let topPos = (hour - 7) * 100;
                             if (topPos < 0) topPos = 0;
 
                             let gradeBadge = '';
                             if (isStudent) {
                                 const dayGrades = myGrades[dayObj.dateStr] || [];
-                                // Поиск оценки: сравниваем без учета регистра и пробелов
-                                const foundGrade = dayGrades.find(g => {
-                                    if (!g.subject || !lesson.subject) return false;
-                                    return g.subject.trim().toLowerCase() === lesson.subject.trim().toLowerCase();
-                                });
-                                
+                                const lessonSubjNorm = lesson.subject.trim().toLowerCase();
+                                const foundGrade = dayGrades.find(g => g.subject && g.subject.trim().toLowerCase() === lessonSubjNorm);
                                 if (foundGrade) {
                                     const isTestMark = foundGrade.gradeType === 'Контрольная работа';
                                     const isPointMark = foundGrade.isPoint;
                                     let cls = 'student-grade-badge';
                                     if (isTestMark) cls += ' is-test';
                                     if (isPointMark) cls += ' is-point';
-                                    
                                     gradeBadge = `<div class="${cls}" onclick="event.stopPropagation(); showStudentGradeDetail('${dayObj.dateStr}', '${escapeHtml(lesson.subject)}')">${foundGrade.mark}</div>`;
                                 }
                             }
 
-                            // Проверка на К/Р (плашка в расписании)
-                            const isTestScheduled = tests[dayObj.dateStr] && tests[dayObj.dateStr][lesson.subject];
+                            const testsForDay = tests[dayObj.dateStr] || {};
+                            const lessonSubjNorm = lesson.subject.trim().toLowerCase();
+                            const testSubjectKey = Object.keys(testsForDay).find(k => k.trim().toLowerCase() === lessonSubjNorm);
+                            const isTestScheduled = !!testSubjectKey;
                             const testBadge = isTestScheduled ? `<div class="test-badge" onclick="event.stopPropagation(); document.getElementById('test-warning-modal').classList.add('active')">К/Р</div>` : '';
 
                             const safeSubject = escapeHtml(lesson.subject);
                             const safeTeacher = escapeHtml(lesson.teacher || 'Учитель');
-                            
                             return `<div class="schedule-lesson-card" style="top: ${topPos + 5}px; height: 90px;" data-date="${dayObj.dateStr}" data-subject="${safeSubject}" onclick="${isStudent ? 'openStudentLessonDetail(this.dataset.date, this.dataset.subject)' : ''}">
                                 ${gradeBadge}
                                 ${testBadge}
                                 <div class="time">${lesson.time}</div>
                                 <div class="subject">${safeSubject}</div>
                                 <div style="color:#64748b; font-size:9px;">${safeTeacher}</div>
-                                ${isTeacher ? `
-                                <div class="hover-actions">
+                                ${isTeacher ? `<div class="hover-actions">
                                     <button onclick="event.stopPropagation(); switchTab('journal')">К журналу</button>
                                     <button data-date="${dayObj.dateStr}" data-subject="${safeSubject}" onclick="event.stopPropagation(); openLessonModal(this.dataset.date, this.dataset.subject)">К уроку</button>
                                     <button data-date="${dayObj.dateStr}" data-index="${index}" onclick="event.stopPropagation(); deleteLesson(this.dataset.date, parseInt(this.dataset.index))" style="color:red; border-color:red;">Удалить</button>
@@ -409,32 +383,18 @@ function renderSchedule() {
             </div>
         </div>
     `;
-
     if (isTeacher) {
         const teacherOptions = allUsers.filter(u => u.role === 'teacher').map(t => `<option value="${escapeHtml(t.name)}">${escapeHtml(t.name)}</option>`).join('');
         const subjectOptions = subjectsList.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
-        html += `
-            <div class="settings-section" style="margin-top:20px;">
-                <h3>Добавить урок в расписание (${currentClass})</h3>
-                <div class="form-row">
-                    <input type="date" id="sch-date" class="form-control" value="${currentScheduleDate}" style="flex:1;">
-                    <input type="time" id="sch-time" class="form-control" style="flex:1;">
-                </div>
-                <div class="form-row">
-                    <select id="sch-subject" class="form-control" style="flex:1;">${subjectOptions}</select>
-                    <input type="text" id="sch-topic" class="form-control" placeholder="Тема урока" style="flex:1;">
-                </div>
-                <div class="form-row">
-                    <select id="sch-teacher" class="form-control" style="flex:1;">${teacherOptions}</select>
-                    <button class="btn-solid" onclick="addLesson()" id="btn-add-lesson">Добавить урок</button>
-                </div>
-            </div>
-        `;
+        html += `<div class="settings-section" style="margin-top:20px;"><h3>Добавить урок (${currentClass})</h3>
+            <div class="form-row"><input type="date" id="sch-date" class="form-control" value="${currentScheduleDate}" style="flex:1;"><input type="time" id="sch-time" class="form-control" style="flex:1;"></div>
+            <div class="form-row"><select id="sch-subject" class="form-control" style="flex:1;">${subjectOptions}</select><input type="text" id="sch-topic" class="form-control" placeholder="Тема урока" style="flex:1;"></div>
+            <div class="form-row"><select id="sch-teacher" class="form-control" style="flex:1;">${teacherOptions}</select><button class="btn-solid" onclick="addLesson()" id="btn-add-lesson">Добавить урок</button></div>
+        </div>`;
     }
     content.innerHTML = html;
 }
 
-// --- МОДАЛКА УРОКА ДЛЯ УЧЕНИКА ---
 function openStudentLessonDetail(date, subject) {
     const lessons = (customSchedule[date] || []).filter(l => l.classId === currentClass);
     const lesson = lessons.find(l => l.subject === subject);
@@ -469,7 +429,6 @@ function openStudentLessonDetail(date, subject) {
     document.getElementById('student-lesson-modal').classList.add('active');
 }
 
-// --- МОДАЛКА ОЦЕНКИ ДЛЯ УЧЕНИКА ---
 function showStudentGradeDetail(date, subject) {
     const dayGrades = grades[currentUser.login] && grades[currentUser.login][date] ? grades[currentUser.login][date] : [];
     const matchingGrades = dayGrades.filter(g => g.subject === subject);
@@ -483,7 +442,6 @@ function showStudentGradeDetail(date, subject) {
     document.getElementById('student-grade-modal').classList.add('active');
 }
 
-// --- МОИ ОЦЕНКИ (Ученик) ---
 function renderStudentGrades() {
     const content = document.getElementById('content-area');
     const myGrades = grades[currentUser.login] || {};
@@ -546,7 +504,6 @@ function openSubjectGrades(subject) {
     content.innerHTML = html;
 }
 
-// --- ДОМАШНИЕ ЗАДАНИЯ (Ученик) ---
 function renderStudentHW() {
     const content = document.getElementById('content-area');
     let html = `<div style="font-size:18px; font-weight:bold; margin-bottom:15px;">Домашние задания и К/Р</div>`;
