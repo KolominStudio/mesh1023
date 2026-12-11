@@ -7,139 +7,114 @@
     <style>
         :root {
             --primary-blue: #007bff;
-            --dark-blue: #0d47a1;
             --bg-gray: #f4f6f8;
             --sidebar-bg: #1e293b;
             --sidebar-hover: #334155;
             --sidebar-text: #cbd5e1;
             --border-color: #e2e8f0;
-            --cell-size: 9.3px; /* Размер ячейки как просили */
-            --text-color: #333;
+            --cell-size: 10.2px;
         }
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
-        body { display: flex; height: 100vh; background-color: var(--bg-gray); overflow: hidden; color: var(--text-color); }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { display: flex; height: 100vh; background-color: var(--bg-gray); overflow: hidden; }
         
         /* АВТОРИЗАЦИЯ */
-        #auth-screen { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: var(--bg-gray); display: flex; align-items: center; justify-content: center; z-index: 9999; }
+        #auth-screen { position: fixed; inset: 0; background: var(--bg-gray); display: flex; align-items: center; justify-content: center; z-index: 9999; }
         .auth-box { background: white; padding: 30px; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); width: 100%; max-width: 400px; text-align: center; }
-        .auth-box h2 { margin-bottom: 20px; color: var(--dark-blue); }
-        .auth-input { width: 100%; padding: 12px; margin-bottom: 15px; border: 1px solid var(--border-color); border-radius: 6px; font-size: 14px; }
+        .auth-input { width: 100%; padding: 12px; margin-bottom: 15px; border: 1px solid var(--border-color); border-radius: 6px; outline:none;}
         .auth-btn { width: 100%; padding: 12px; background: var(--primary-blue); color: white; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; margin-bottom: 10px; }
-        .auth-link { color: var(--primary-blue); font-size: 14px; cursor: pointer; text-decoration: underline; }
-
-        /* БОКОВОЕ МЕНЮ */
-        .sidebar { width: 260px; background-color: var(--sidebar-bg); color: white; display: flex; flex-direction: column; transition: transform 0.3s ease; z-index: 100; overflow-y: auto; flex-shrink: 0; }
-        .sidebar-header { padding: 15px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.1); }
-        .menu-group { padding: 10px 0; }
-        .menu-title { font-size: 10px; text-transform: uppercase; color: #64748b; padding: 10px 20px 5px; font-weight: bold; letter-spacing: 0.5px; }
-        .menu-item { padding: 10px 20px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; font-size: 13px; color: var(--sidebar-text); transition: 0.2s; }
-        .menu-item:hover, .menu-item.active { background-color: var(--sidebar-hover); color: white; }
-        .menu-item.active { border-left: 4px solid var(--primary-blue); background-color: rgba(0, 123, 255, 0.15); }
-        .menu-item-left { display: flex; align-items: center; }
-        .menu-item span.icon { margin-right: 10px; font-size: 14px; }
-
-        /* КОНТЕНТ */
-        .main-content { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
-        .top-bar { height: 60px; background: white; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); z-index: 10; }
-        .mobile-menu-btn { display: none; font-size: 24px; background: none; border: none; cursor: pointer; }
-        .user-info { display: flex; align-items: center; gap: 10px; font-weight: 500; cursor: pointer; }
-        .user-avatar { width: 35px; height: 35px; background: var(--primary-blue); color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; overflow: hidden; }
-        .content-area { flex: 1; overflow-y: auto; padding: 20px; position: relative; }
-
-        /* РАСПИСАНИЕ */
-        .schedule-header-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
-        .schedule-title { font-size: 18px; font-weight: bold; }
-        .schedule-date-picker { display: flex; align-items: center; gap: 10px; border: 1px solid var(--border-color); padding: 5px 10px; border-radius: 6px; background: white; font-size: 14px; }
-        
-        .schedule-grid { display: grid; grid-template-columns: 50px repeat(6, 1fr); background: white; border: 1px solid var(--border-color); border-radius: 8px; overflow: hidden; position: relative; }
-        .grid-header { background: #f8fafc; border-bottom: 1px solid var(--border-color); border-right: 1px solid var(--border-color); padding: 10px 5px; text-align: center; font-size: 12px; font-weight: bold; }
-        .grid-time-col { border-right: 1px solid var(--border-color); background: #f8fafc; display: flex; flex-direction: column; }
-        .time-slot { height: 120px; border-bottom: 1px solid var(--border-color); font-size: 11px; color: #64748b; text-align: right; padding: 5px; padding-right: 8px; }
-        .grid-day-col { border-right: 1px solid var(--border-color); position: relative; min-height: 600px; }
-        
-        .schedule-lesson-block { position: absolute; left: 2px; right: 2px; background: white; border: 1px solid var(--border-color); border-radius: 6px; padding: 8px; font-size: 11px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); cursor: pointer; transition: all 0.2s; z-index: 2; display: flex; flex-direction: column; }
-        .schedule-lesson-block:hover { z-index: 10; box-shadow: 0 4px 12px rgba(0,0,0,0.15); border-color: var(--primary-blue); }
-        .lesson-time { color: #64748b; font-size: 10px; margin-bottom: 2px; }
-        .lesson-title { font-weight: bold; margin-bottom: 2px; color: var(--text-color); }
-        .lesson-sub { color: #64748b; font-size: 10px; }
-        .lesson-icons { display: flex; gap: 5px; margin-top: auto; padding-top: 5px; }
-        .icon-house { color: #dc2626; font-size: 14px; }
-        
-        .lesson-hover-actions { display: none; position: absolute; bottom: -15px; left: 50%; transform: translateX(-50%); background: white; border: 1px solid var(--border-color); border-radius: 4px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); padding: 3px; gap: 5px; z-index: 20; }
-        .schedule-lesson-block:hover .lesson-hover-actions { display: flex; }
-        .lesson-hover-actions button { font-size: 10px; padding: 4px 8px; border: 1px solid var(--primary-blue); background: white; color: var(--primary-blue); border-radius: 3px; cursor: pointer; white-space: nowrap; }
-        .lesson-hover-actions button:hover { background: var(--primary-blue); color: white; }
-
-        /* ЖУРНАЛ */
-        .journal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-wrap: wrap; gap: 10px; }
-        .journal-title { font-size: 20px; font-weight: bold; display: flex; align-items: center; gap: 10px; }
-        .btn-icon { background: var(--primary-blue); color: white; border: none; padding: 8px 12px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; gap: 5px; }
-        .table-wrapper { overflow: auto; max-height: calc(100vh - 200px); background: white; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
-        table { border-collapse: collapse; width: max-content; }
-        th, td { border: 1px solid var(--border-color); text-align: center; font-size: 7px; padding: 0; height: var(--cell-size); min-width: var(--cell-size); }
-        th { background: #f8fafc; position: sticky; top: 0; z-index: 5; padding: 4px; }
-        .student-name { position: sticky; left: 0; background: white; text-align: left; padding: 0 5px; min-width: 150px; z-index: 4; font-weight: 500; font-size: 12px; white-space: nowrap; border-right: 2px solid #cbd5e1; }
-        th.student-name { z-index: 6; background: #f8fafc; }
-        .date-header { font-size: 9px; line-height: 1.1; cursor: pointer; min-width: 30px; }
-        .date-header:hover { background: #e2e8f0; }
-        .grade-cell { cursor: pointer; }
-        .grade-cell:hover { background: #e0f2fe; }
-        .mark-5 { color: #16a34a; font-weight: bold; font-size: 9px; }
-        .mark-4 { color: #2563eb; font-weight: bold; font-size: 9px; }
-        .mark-3 { color: #d97706; font-weight: bold; font-size: 9px; }
-        .mark-2 { color: #dc2626; font-weight: bold; font-size: 9px; }
-        .mark-Н { color: #dc2626; font-weight: bold; font-size: 9px; }
-
-        /* МОДАЛКИ */
-        .modal { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; }
-        .modal.active { display: flex; }
-        .modal-content { background: white; border-radius: 8px; width: 90%; max-width: 450px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); overflow: hidden; max-height: 90vh; display: flex; flex-direction: column; }
-        .modal-header { padding: 15px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; font-weight: bold; font-size: 14px; }
-        .modal-body { padding: 15px; overflow-y: auto; }
-        .close-btn { background: none; border: none; font-size: 20px; cursor: pointer; color: #64748b; }
-        
-        /* ОКНО ОЦЕНОК */
-        .gm-header { display: flex; justify-content: space-between; align-items: center; padding: 15px 20px; background: #f8fafc; border-bottom: 1px solid var(--border-color); font-size: 14px; font-weight: 500; flex-wrap: wrap; gap:10px;}
-        .gm-header-title { display: flex; align-items: center; gap: 10px; flex: 1; font-size: 13px;}
-        .toggle-wrapper { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #64748b; margin-right: 15px;}
-        .toggle-switch { position: relative; display: inline-block; width: 36px; height: 20px; }
-        .toggle-switch input { opacity: 0; width: 0; height: 0; }
-        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #cbd5e1; transition: .4s; border-radius: 20px; }
-        .slider:before { position: absolute; content: ""; height: 16px; width: 16px; left: 2px; bottom: 2px; background-color: white; transition: .4s; border-radius: 50%; }
-        input:checked + .slider { background-color: #22c55e; }
-        input:checked + .slider:before { transform: translateX(16px); }
-        .gm-body { padding: 20px; }
-        .form-group { margin-bottom: 15px; }
-        .form-label { display: block; font-size: 13px; color: #64748b; margin-bottom: 5px; }
-        .form-control { width: 100%; padding: 10px; border: 1px solid var(--border-color); border-radius: 6px; font-size: 14px; color: #333; outline:none; }
-        .form-control:focus { border-color: var(--primary-blue); }
-        .grades-grid-new { display: flex; gap: 10px; margin-bottom: 15px; align-items: center; }
-        .grade-btn-new { width: 45px; height: 40px; font-size: 16px; font-weight: bold; border: 1px solid var(--border-color); background: white; border-radius: 6px; cursor: pointer; transition: 0.2s; color:#333;}
-        .grade-btn-new:hover { border-color: var(--primary-blue); }
-        .grade-btn-new.active { background: var(--primary-blue); color: white; border-color: var(--primary-blue); }
-        .point-toggle { display: flex; align-items: center; gap: 10px; margin-left: 10px; font-size: 13px; }
-        .gm-footer { padding: 15px 20px; background: #f8fafc; border-top: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; }
-        .btn-text { background: none; border: none; color: var(--primary-blue); cursor: pointer; font-size: 14px; font-weight: 500; }
-        .btn-outline { padding: 8px 16px; border: 1px solid var(--primary-blue); background: white; color: var(--primary-blue); border-radius: 6px; cursor: pointer; font-size: 14px; }
-        .btn-solid { padding: 8px 16px; border: none; background: var(--primary-blue); color: white; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 500; }
-
+        .auth-link { color: var(--primary-blue); cursor: pointer; text-decoration: underline; }
         .hidden { display: none !important; }
 
+        /* МЕНЮ */
+        .sidebar { width: 260px; background-color: var(--sidebar-bg); color: white; display: flex; flex-direction: column; z-index: 100; flex-shrink: 0; transition: transform 0.3s; }
+        .sidebar-header { padding: 15px; border-bottom: 1px solid rgba(255,255,255,0.1); display: flex; justify-content: space-between; align-items: center;}
+        .menu-title { font-size: 10px; text-transform: uppercase; color: #64748b; padding: 15px 20px 5px; font-weight: bold; }
+        .menu-item { padding: 10px 20px; display: flex; align-items: center; cursor: pointer; font-size: 13px; color: var(--sidebar-text); transition: 0.2s; }
+        .menu-item:hover, .menu-item.active { background-color: var(--sidebar-hover); color: white; border-left: 4px solid var(--primary-blue); }
+        .menu-item span.icon { margin-right: 10px; }
+
+        /* ОСНОВНОЙ КОНТЕНТ */
+        .main-content { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+        .top-bar { height: 60px; background: white; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); z-index: 10; }
+        .user-info { display: flex; align-items: center; gap: 10px; font-weight: 500; cursor: pointer; }
+        .user-avatar { width: 35px; height: 35px; background: var(--primary-blue); color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; overflow: hidden; }
+        .user-avatar img { width: 100%; height: 100%; object-fit: cover; }
+        .content-area { flex: 1; overflow-y: auto; padding: 20px; }
+        .mobile-menu-btn { display: none; font-size: 24px; background: none; border: none; cursor: pointer; }
+
+        /* РАСПИСАНИЕ */
+        .schedule-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-wrap: wrap; gap: 10px;}
+        .class-selector { padding: 8px; border-radius: 6px; border: 1px solid var(--border-color); font-weight: bold; font-size: 16px; outline:none;}
+        .schedule-list { display: flex; flex-direction: column; gap: 10px; }
+        .lesson-card { background: white; border-radius: 8px; padding: 15px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); border-left: 4px solid var(--primary-blue); cursor: pointer; position:relative;}
+        .lesson-card:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+        .lesson-time { color: #64748b; font-size: 12px; font-weight:bold; margin-bottom: 5px;}
+        .lesson-subject { font-weight: bold; font-size: 16px; color: #0d47a1; }
+        .lesson-topic { font-size: 13px; color: #333; margin-top: 5px; }
+        .badge-kr { background: #fee2e2; color: #dc2626; font-size: 11px; padding: 2px 6px; border-radius: 4px; display: inline-block; margin-top: 5px; font-weight:bold; cursor:pointer;}
+
+        /* ЖУРНАЛ */
+        .journal-controls { display: flex; gap: 10px; margin-bottom: 15px; }
+        .table-wrapper { overflow: auto; max-height: calc(100vh - 180px); background: white; border-radius: 8px; }
+        table { border-collapse: collapse; width: max-content; }
+        th, td { border: 1px solid var(--border-color); text-align: center; padding: 0; width: var(--cell-size); height: var(--cell-size); min-width: var(--cell-size); max-width: var(--cell-size); font-size: 8px; vertical-align: middle; position: relative;}
+        th { background: #f8fafc; position: sticky; top: 0; z-index: 5; }
+        .student-name { position: sticky; left: 0; background: white; text-align: left; padding: 0 5px; min-width: 150px; max-width: 150px; z-index: 4; font-weight: 500; font-size: 12px; border-right: 2px solid #cbd5e1; }
+        th.student-name { z-index: 6; background: #f8fafc; }
+        
+        /* ВИЗУАЛЬНЫЕ ЭЛЕМЕНТЫ ОЦЕНОК */
+        .grade-cell { cursor: pointer; }
+        .grade-cell:hover { background: #e0f2fe; }
+        .cell-point::after { content: ""; position: absolute; top: 1px; right: 1px; width: 4px; height: 4px; background: red; border-radius: 50%; }
+        .cell-test { border: 1px solid #dc2626 !important; box-shadow: inset 0 0 0 1px #dc2626; }
+        .mark-5 { color: #16a34a; font-weight: bold; font-size: 10px; }
+        .mark-4 { color: #2563eb; font-weight: bold; font-size: 10px; }
+        .mark-3 { color: #d97706; font-weight: bold; font-size: 10px; }
+        .mark-2, .mark-Н { color: #dc2626; font-weight: bold; font-size: 10px; }
+
+        /* ТУЛТИП */
+        #dynamic-tooltip { display: none; position: fixed; background: white; border: 1px solid #cbd5e1; box-shadow: 0 4px 12px rgba(0,0,0,0.15); border-radius: 8px; padding: 12px; z-index: 10000; min-width: 180px; font-size: 12px; pointer-events: none; }
+        .tt-header { font-weight: bold; border-bottom: 1px solid #eee; padding-bottom: 6px; margin-bottom: 8px; color: #475569;}
+        .tt-row { display: flex; align-items: flex-start; gap: 10px; }
+        .tt-grade { font-size: 18px; font-weight: bold; line-height: 1; }
+        .tt-comment { font-size: 11px; color: #64748b; font-style: italic; }
+
+        /* ОЦЕНКИ УЧЕНИКА (КАРТОЧКИ) */
+        .grades-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 15px; }
+        .subject-card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); cursor: pointer; display: flex; justify-content: space-between; align-items: center; transition: 0.2s;}
+        .subject-card:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.15); transform: translateY(-2px); }
+        .subject-title { font-weight: bold; font-size: 16px; color: #333; }
+        .subject-avg { font-size: 24px; font-weight: bold; color: var(--primary-blue); }
+        .back-btn { background: none; border: none; color: var(--primary-blue); cursor: pointer; font-size: 14px; margin-bottom: 15px; display: flex; align-items: center; gap: 5px; }
+
+        /* НАСТРОЙКИ */
+        .settings-section { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; }
+        .settings-section h3 { margin-bottom: 15px; font-size: 16px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px; }
+        .user-list { max-height: 200px; overflow-y: auto; border: 1px solid var(--border-color); border-radius: 6px; margin-bottom: 15px; }
+        .user-row { display: flex; justify-content: space-between; padding: 8px 12px; border-bottom: 1px solid var(--border-color); font-size: 14px; }
+        .form-row { display: flex; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+        .form-control { padding: 8px; border: 1px solid var(--border-color); border-radius: 6px; flex: 1; min-width: 120px; outline:none;}
+        .btn-solid { padding: 8px 16px; border: none; background: var(--primary-blue); color: white; border-radius: 6px; cursor: pointer; }
+        .btn-danger { background: #fee2e2; color: #dc2626; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer; }
+
+        /* МОДАЛКИ */
+        .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; }
+        .modal.active { display: flex; }
+        .modal-content { background: white; border-radius: 8px; width: 90%; max-width: 450px; max-height: 90vh; overflow-y: auto; padding: 20px; }
+        .modal-header { display: flex; justify-content: space-between; margin-bottom: 15px; font-weight: bold; font-size: 16px; }
+        .close-btn { background: none; border: none; font-size: 20px; cursor: pointer; }
+        
         @media (max-width: 768px) {
             .sidebar { position: fixed; height: 100%; transform: translateX(-100%); }
             .sidebar.open { transform: translateX(0); }
             .mobile-menu-btn { display: block; }
-            .schedule-grid { grid-template-columns: 40px repeat(3, 1fr); overflow-x: auto; display: block; }
-            .grid-day-col { min-width: 120px; }
-            .content-area { padding: 10px; }
-            .lesson-hover-actions { display: flex; bottom: 5px; position: relative; transform: none; left: 0; border: none; box-shadow: none; padding: 0; margin-top: 5px; background: transparent; }
-            .gm-footer { flex-direction: column-reverse; gap: 10px; align-items: stretch; text-align: center;}
-            .gm-footer > div { display: flex; justify-content: space-between; gap: 10px; }
-            .btn-outline, .btn-solid { flex: 1; }
         }
     </style>
 </head>
 <body>
+
+    <div id="dynamic-tooltip"></div>
+
     <!-- АВТОРИЗАЦИЯ -->
     <div id="auth-screen">
         <div class="auth-box" id="login-box">
@@ -154,10 +129,7 @@
             <input type="text" id="reg-name" class="auth-input" placeholder="Имя">
             <input type="text" id="reg-username" class="auth-input" placeholder="Логин">
             <input type="password" id="reg-password" class="auth-input" placeholder="Пароль">
-            <select id="reg-role" class="auth-input">
-                <option value="student">Ученик</option>
-                <option value="teacher">Учитель</option>
-            </select>
+            <select id="reg-role" class="auth-input"><option value="student">Ученик</option><option value="teacher">Учитель</option></select>
             <button class="auth-btn" onclick="register()">Создать аккаунт</button>
             <div class="auth-link" onclick="toggleAuthScreen('login')">Уже есть аккаунт? Войти</div>
         </div>
@@ -166,86 +138,131 @@
     <!-- МЕНЮ -->
     <aside class="sidebar" id="sidebar">
         <div class="sidebar-header">
-            <select id="year-select" style="background: #334155; color: white; border: none; padding: 5px; border-radius: 4px; outline: none;">
-                <option>2026 - 2027</option>
-            </select>
+            <select id="year-select" style="background: #334155; color: white; border: none; padding: 5px; border-radius: 4px; outline: none;"><option>2026 - 2027</option></select>
             <button class="mobile-menu-btn" style="color: white;" onclick="toggleMenu()">☰</button>
         </div>
         <div class="menu-title">МОИ ИНСТРУМЕНТЫ</div>
-        <div class="menu-group">
-            <div class="menu-item active" onclick="switchTab('schedule', this)">
-                <div class="menu-item-left"><span class="icon">📅</span> <span>Моё расписание</span></div>
-            </div>
-            <div class="menu-item" onclick="switchTab('journal', this)">
-                <div class="menu-item-left"><span class="icon">📓</span> <span>Журналы классов</span></div>
-            </div>
-            <div class="menu-item" onclick="switchTab('settings', this)">
-                <div class="menu-item-left"><span class="icon">⚙️</span> <span>Настройки профиля</span></div>
-            </div>
-        </div>
+        <div class="menu-group" id="sidebar-menu"></div>
         <div class="menu-group" style="margin-top: auto; padding-bottom: 20px;">
-            <div class="menu-item" onclick="logout()" style="color: #ef4444;">
-                <div class="menu-item-left"><span class="icon">🚪</span> <span>Выйти</span></div>
-            </div>
+            <div class="menu-item" onclick="logout()" style="color: #ef4444;"><span class="icon">🚪</span> Выйти</div>
         </div>
     </aside>
 
-    <!-- КОНТЕНТ -->
+    <!-- ОСНОВНОЙ КОНТЕНТ -->
     <main class="main-content">
         <header class="top-bar">
             <button class="mobile-menu-btn" onclick="toggleMenu()">☰</button>
-            <div class="user-info" onclick="switchTab('settings', document.querySelectorAll('.menu-item')[2])">
+            <div class="user-info" onclick="switchTab('settings')">
                 <div class="user-avatar" id="user-avatar">И</div>
-                <div id="user-name">Имя <span id="user-role" style="color:#007bff; font-size:12px; font-weight:bold;">УЧИТЕЛЬ</span></div>
+                <div id="user-name">Имя <span id="user-role"></span></div>
             </div>
         </header>
         <div class="content-area" id="content-area"></div>
     </main>
 
-    <!-- МОДАЛКА ОЦЕНКИ -->
-    <div class="modal" id="grade-modal">
+    <!-- МОДАЛКА: ДЕЙСТВИЕ С ДАТОЙ (Учитель) -->
+    <div class="modal" id="date-action-modal">
         <div class="modal-content">
-            <div class="gm-header">
-                <div class="gm-header-title"><span id="gm-student-name"></span> на <span id="gm-date"></span></div>
-                <div class="toggle-wrapper"><span>Не был</span><label class="toggle-switch"><input type="checkbox" id="gm-absent"><span class="slider"></span></label></div>
-                <button class="close-btn" onclick="closeModal('grade-modal')">×</button>
-            </div>
-            <div class="gm-body">
-                <div class="form-group"><label class="form-label">Отметка за</label><select class="form-control" id="gm-type"><option>Независимая диагностика</option><option>Контрольная работа</option><option>Ответ на уроке</option><option>Домашнее задание</option></select></div>
-                <div class="form-group"><label class="form-label">Отметка</label>
-                    <div class="grades-grid-new">
-                        <button class="grade-btn-new" onclick="selectGradeBtn(this, '5')">5</button>
-                        <button class="grade-btn-new" onclick="selectGradeBtn(this, '4')">4</button>
-                        <button class="grade-btn-new" onclick="selectGradeBtn(this, '3')">3</button>
-                        <button class="grade-btn-new" onclick="selectGradeBtn(this, '2')">2</button>
-                        <div class="point-toggle"><label class="toggle-switch"><input type="checkbox" id="gm-point"><span class="slider" style="background:#22c55e;"></span></label><span>Точка</span></div>
-                    </div>
-                </div>
-                <div class="form-group"><label class="form-label">Исправить до</label>
-                    <div style="font-size: 11px; color: #64748b; margin-bottom: 5px;">По истечении этой даты точка станет указанной отметкой</div>
-                    <input type="date" class="form-control" id="gm-date-fix" style="width: 180px;">
-                </div>
-                <div class="form-group"><label class="form-label">Комментарий к отметке</label><textarea class="form-control" id="gm-comment" rows="2" placeholder="Введите сюда комментарий..."></textarea></div>
-                <div class="form-group"><label class="form-label">Тема</label><input type="text" class="form-control" id="gm-topic" placeholder="Введите тему урока..."></div>
-            </div>
-            <div class="gm-footer">
-                <button class="btn-text" onclick="deleteGrade()" style="color:#dc2626;">Удалить</button>
-                <div>
-                    <button class="btn-outline" onclick="closeModal('grade-modal')">Отмена</button>
-                    <button class="btn-solid" onclick="saveGrade()">Добавить в журнал</button>
-                </div>
+            <div class="modal-header"><span id="da-title">Действие</span><button class="close-btn" onclick="closeModal('date-action-modal')">×</button></div>
+            <div style="display:flex; flex-direction:column; gap:10px;">
+                <button class="btn-solid" onclick="openHwOrTestModal('hw')">Задать Домашнее задание</button>
+                <button class="btn-solid" style="background:#dc2626;" onclick="openHwOrTestModal('test')">Назначить Контрольную работу</button>
             </div>
         </div>
     </div>
 
-    <!-- МОДАЛКА ДЗ -->
-    <div class="modal" id="hw-modal">
+    <!-- МОДАЛКА: ДОБАВЛЕНИЕ ДЗ ИЛИ К/Р -->
+    <div class="modal" id="hw-test-modal">
         <div class="modal-content">
-            <div class="modal-header"><span id="hw-modal-title">ДЗ</span><button class="close-btn" onclick="closeModal('hw-modal')">×</button></div>
-            <div class="modal-body">
-                <textarea id="hw-text" class="form-control" rows="5" placeholder="Введите домашнее задание..."></textarea>
-                <button class="btn-solid" style="margin-top:15px; width:100%;" onclick="saveHomework()">Сохранить</button>
+            <div class="modal-header"><span id="ht-title">Добавить</span><button class="close-btn" onclick="closeModal('hw-test-modal')">×</button></div>
+            <input type="text" id="ht-subject" class="form-control" placeholder="Предмет" style="width:100%; margin-bottom:10px;">
+            <textarea id="ht-text" class="form-control" rows="3" placeholder="Текст задания..." style="width:100%; margin-bottom:15px;"></textarea>
+            <button class="btn-solid" style="width:100%;" onclick="saveHwOrTest()">Сохранить</button>
+        </div>
+    </div>
+
+    <!-- МОДАЛКА ОЦЕНКИ (Учитель) -->
+    <div class="modal" id="grade-modal">
+        <div class="modal-content">
+            <div class="modal-header"><span id="gm-title">Оценка</span><button class="close-btn" onclick="closeModal('grade-modal')">×</button></div>
+            <div style="margin-bottom: 15px;">
+                <label class="form-label" style="font-size:13px; color:#64748b; display:block; margin-bottom:5px;">Отметка за</label>
+                <select id="gm-type" class="form-control" style="width:100%; margin-bottom:10px;">
+                    <!-- Список из 35 популярных форм контроля -->
+                    <option>Ответ на уроке</option>
+                    <option>Домашнее задание</option>
+                    <option>Контрольная работа</option>
+                    <option>Самостоятельная работа</option>
+                    <option>Практическая работа</option>
+                    <option>Лабораторная работа</option>
+                    <option>Диктант</option>
+                    <option>Изложение</option>
+                    <option>Сочинение</option>
+                    <option>Тест</option>
+                    <option>Зачет</option>
+                    <option>Проект</option>
+                    <option>Реферат</option>
+                    <option>Творческая работа</option>
+                    <option>Решение задач</option>
+                    <option>Работа с картой</option>
+                    <option>Устный счет</option>
+                    <option>Словарный диктант</option>
+                    <option>Математический диктант</option>
+                    <option>Чтение наизусть</option>
+                    <option>Пересказ</option>
+                    <option>Аудирование</option>
+                    <option>Говорение</option>
+                    <option>Письмо</option>
+                    <option>Комплексная работа</option>
+                    <option>Диагностическая работа</option>
+                    <option>Независимая диагностика</option>
+                    <option>ВПР</option>
+                    <option>Пробный экзамен</option>
+                    <option>Итоговое собеседование</option>
+                    <option>Итоговое сочинение</option>
+                    <option>Спортивные нормативы</option>
+                    <option>Творческий конкурс</option>
+                    <option>Олимпиада</option>
+                    <option>Работа в группе</option>
+                </select>
+                
+                <label class="form-label" style="font-size:13px; color:#64748b; display:block; margin-bottom:5px;">Комментарий</label>
+                <input type="text" id="gm-comment" class="form-control" style="width:100%; margin-bottom:10px;" placeholder="Комментарий...">
+                
+                <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px;">
+                    <input type="checkbox" id="gm-point" onchange="document.getElementById('fix-until-box').style.display = this.checked ? 'block' : 'none'">
+                    <label for="gm-point">Поставить точку</label>
+                </div>
+                <div id="fix-until-box" style="display:none; margin-bottom:10px;">
+                    <label class="form-label" style="font-size:13px; color:#64748b; display:block; margin-bottom:5px;">Исправить до</label>
+                    <input type="date" id="gm-date-fix" class="form-control" style="width:100%;">
+                </div>
             </div>
+            <div style="display: flex; gap: 5px; margin-bottom: 15px;">
+                <button class="btn-solid" style="flex:1" onclick="setGrade('5')">5</button>
+                <button class="btn-solid" style="flex:1; background:#2563eb;" onclick="setGrade('4')">4</button>
+                <button class="btn-solid" style="flex:1; background:#d97706;" onclick="setGrade('3')">3</button>
+                <button class="btn-solid" style="flex:1; background:#dc2626;" onclick="setGrade('2')">2</button>
+            </div>
+            <button class="btn-danger" style="width: 100%; padding: 10px;" onclick="deleteGrade()">Удалить оценку</button>
+        </div>
+    </div>
+
+    <!-- МОДАЛКА УРОКА (Ученик) -->
+    <div class="modal" id="lesson-detail-modal">
+        <div class="modal-content">
+            <div class="modal-header"><span id="ld-title">Урок</span><button class="close-btn" onclick="closeModal('lesson-detail-modal')">×</button></div>
+            <div id="ld-content"></div>
+        </div>
+    </div>
+
+    <!-- МОДАЛКА ПРЕДУПРЕЖДЕНИЯ О К/Р -->
+    <div class="modal" id="test-warning-modal">
+        <div class="modal-content" style="text-align:center;">
+            <div style="font-size:40px; margin-bottom:15px;">⚠️</div>
+            <div style="font-weight:bold; font-size:18px; margin-bottom:10px; color:#dc2626;">Контрольная работа</div>
+            <p style="margin-bottom:20px;">В этот день планируется проведение контрольной работы.</p>
+            <button class="btn-solid" style="width:100%;" onclick="closeModal('test-warning-modal')">Понятно</button>
         </div>
     </div>
 
