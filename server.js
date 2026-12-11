@@ -70,7 +70,6 @@ function readDB() {
         if (!Array.isArray(data.classes)) data.classes = [];
         if (!Array.isArray(data.subjects)) data.subjects = [];
         
-        // Сборка мусора
         const validLogins = data.users.map(u => u.login);
         let garbageCollected = false;
         for (let login in data.grades) {
@@ -80,7 +79,6 @@ function readDB() {
             }
         }
         if (garbageCollected) safeWriteDB(data);
-        
         return data;
     } catch(e) { 
         return { users: [], grades: {}, homeworks: {}, tests: {}, customSchedule: {}, classes: [], subjects: [] }; 
@@ -96,7 +94,6 @@ app.post('/api/login', (req, res) => {
     else res.status(401).json({ success: false, message: 'Неверный логин или пароль' });
 });
 
-// ФИКС 14-ГО АУДИТА: проверка текущего пароля при смене
 app.post('/api/profile', (req, res) => {
     if (!isValidLogin(req.body.login) || !isValidString(req.body.newName)) 
         return res.status(400).json({ success: false, message: 'Некорректные данные' });
@@ -107,7 +104,6 @@ app.post('/api/profile', (req, res) => {
     
     const user = db.users[idx];
     
-    // Если меняем пароль — проверяем текущий
     if (req.body.newPassword && typeof req.body.newPassword === 'string' && req.body.newPassword.length > 0) {
         if (req.body.currentPassword !== user.password) {
             return res.status(403).json({ success: false, message: 'Неверный текущий пароль' });
@@ -133,7 +129,6 @@ app.post('/api/profile', (req, res) => {
 app.get('/api/users', (req, res) => res.json(readDB().users));
 app.post('/api/users', (req, res) => {
     if (!isValidLogin(req.body.login) || !isValidString(req.body.name) || typeof req.body.password !== 'string') return res.status(400).json({ success: false });
-    
     const db = readDB();
     if (db.users.find(u => u.login === req.body.login)) return res.status(400).json({ success: false, message: 'Логин занят' });
     db.users.push({ login: req.body.login, password: req.body.password, name: req.body.name, role: req.body.role, avatar: '', theme: 'light' }); 
@@ -175,7 +170,9 @@ app.get('/api/data', (req, res) => {
     res.json({ grades: db.grades || {}, homeworks: db.homeworks || {}, tests: db.tests || {}, customSchedule: db.customSchedule || {}, subjects: db.subjects || [] });
 });
 
+// ЗАЩИТА: Только учитель может ставить оценки
 app.post('/api/grade', (req, res) => {
+    if (req.body.requesterRole !== 'teacher') return res.status(403).json({ success: false, message: 'Только учитель может ставить оценки' });
     if (!isValidLogin(req.body.studentLogin) || !isValidString(req.body.date, 10)) return res.status(400).json({ success: false });
     const db = readDB();
     const { studentLogin, date, gradeData } = req.body;
@@ -199,7 +196,9 @@ app.delete('/api/grade/:studentLogin/:date/:index', (req, res) => {
     res.json({ success: true });
 });
 
+// ЗАЩИТА: Только учитель может задавать ДЗ
 app.post('/api/homework', (req, res) => {
+    if (req.body.requesterRole !== 'teacher') return res.status(403).json({ success: false, message: 'Только учитель может задавать ДЗ' });
     if (!isValidString(req.body.date, 10) || typeof req.body.text !== 'string' || req.body.text.length > 5000) return res.status(400).json({ success: false });
     if (!Array.isArray(req.body.files) || req.body.files.length > 10) return res.status(400).json({ success: false });
 
@@ -209,7 +208,9 @@ app.post('/api/homework', (req, res) => {
     safeWriteDB(db).then(() => res.json({ success: true }));
 });
 
+// ЗАЩИТА: Только учитель может назначать К/Р
 app.post('/api/test', (req, res) => {
+    if (req.body.requesterRole !== 'teacher') return res.status(403).json({ success: false, message: 'Только учитель может назначать К/Р' });
     if (!isValidString(req.body.date, 10) || typeof req.body.text !== 'string' || req.body.text.length > 1000) return res.status(400).json({ success: false });
     const db = readDB();
     if (!db.tests[req.body.date]) db.tests[req.body.date] = {};
@@ -217,7 +218,9 @@ app.post('/api/test', (req, res) => {
     safeWriteDB(db).then(() => res.json({ success: true }));
 });
 
+// ЗАЩИТА: Только учитель может менять расписание
 app.post('/api/schedule', (req, res) => {
+    if (req.body.requesterRole !== 'teacher') return res.status(403).json({ success: false, message: 'Только учитель может менять расписание' });
     const { date, lesson } = req.body;
     if (!isValidString(date, 10) || !lesson || !isValidString(lesson.time, 20) || !isValidString(lesson.subject, 100)) return res.status(400).json({ success: false });
 
