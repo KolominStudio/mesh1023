@@ -52,18 +52,15 @@ document.addEventListener('keydown', (e) => {
             const cell = document.querySelector('.highlight-active-cell');
             const login = cell.dataset.login;
             const date = cell.dataset.date;
-            if (login && date) quickSetGrade(login, date, e.key);
+            const customType = cell.dataset.customtype || null;
+            if (login && date) {
+                const gradeData = { mark: e.key, gradeType: customType || 'Ответ на уроке', isPoint: false, comment: '', subject: currentSubject };
+                fetch(`${API_URL}/grade`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ studentLogin: login, date, gradeData, requesterRole: currentUser.role }) })
+                    .then(r => r.json()).then(data => { if (data.success) { fetchData().then(() => renderJournal()); } });
+            }
         }
     }
 });
-
-async function quickSetGrade(login, date, mark) {
-    const gradeData = { mark, gradeType: 'Ответ на уроке', isPoint: false, comment: '', subject: currentSubject };
-    try {
-        await fetch(`${API_URL}/grade`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ studentLogin: login, date, gradeData, requesterRole: currentUser.role }) });
-        await fetchData(); renderJournal();
-    } catch(e) { alert('Ошибка сети.'); }
-}
 
 function toggleTheme() {
     document.body.classList.toggle('dark-theme');
@@ -100,8 +97,8 @@ async function fetchData() {
             fetch(`${API_URL}/users?t=${t}`, { cache: 'no-store' }),
             fetch(`${API_URL}/subjects?t=${t}`, { cache: 'no-store' })
         ]);
-        if (!dataRes.ok || !usersRes.ok) throw new Error('Ошибка сервера');
-
+        if (!dataRes.ok) throw new Error('Server returned ' + dataRes.status);
+        
         const data = await dataRes.json();
         grades = data.grades || {}; 
         homeworks = data.homeworks || {}; 
@@ -112,15 +109,11 @@ async function fetchData() {
         allUsers = await usersRes.json() || []; 
         subjectsList = await subjectsRes.json() || [];
         
-        if (!currentClass || !classes.includes(currentClass)) {
-            currentClass = classes.length > 0 ? classes[0] : '';
-        }
-        if (!currentSubject || !subjectsList.includes(currentSubject)) {
-            currentSubject = subjectsList.length > 0 ? subjectsList[0] : '';
-        }
+        if (!currentClass || !classes.includes(currentClass)) currentClass = classes[0] || '';
+        if (!currentSubject || !subjectsList.includes(currentSubject)) currentSubject = subjectsList[0] || '';
     } catch (e) { 
-        console.error('Ошибка загрузки:', e); 
-        alert('КРИТИЧЕСКАЯ ОШИБКА!\n\nНе удалось загрузить данные с сервера.\n\n1. Убедитесь, что сервер запущен (npm start).\n2. Откройте http://localhost:3000');
+        console.error('fetchData error:', e); 
+        alert('Ошибка загрузки: ' + e.message + '\n\n1. Сервер запущен?\n2. Открыт http://localhost:3000?');
     }
 }
 
@@ -195,35 +188,46 @@ function switchTab(tab, element) {
     else if (tab === 'student_hw') renderStudentHW();
 }
 
-// --- ЖУРНАЛ ---
 function renderJournal() {
     const content = document.getElementById('content-area');
     if (!currentClass || !currentSubject) {
-        content.innerHTML = `<div style="text-align:center; padding:50px; color:#64748b;">Нет доступных классов или предметов.</div>`;
+        content.innerHTML = `<div style="text-align:center; padding:50px; color:#64748b;">Нет классов или предметов.</div>`;
         return;
     }
     const isTeacher = currentUser.role === 'teacher';
     const students = allUsers.filter(u => u.role === 'student');
     
-    console.log('renderJournal: customColumns =', customColumns);
-    
-    const allDatesSet = new Set();
+    const allDatesInRange = [];
     const today = new Date();
     const startDate = new Date(today.getFullYear(), today.getMonth(), 1);
     const endDate = new Date(today.getFullYear(), today.getMonth() + 2, 0);
     let d = new Date(startDate);
     while (d <= endDate) {
-        allDatesSet.add(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
+        allDatesInRange.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
         d.setDate(d.getDate() + 1);
     }
-    customColumns.forEach(cd => allDatesSet.add(cd));
     
-    const finalDates = Array.from(allDatesSet).sort();
-    console.log('finalDates:', finalDates);
-
+    const columns = [];
+    allDatesInRange.forEach(date => {
+        columns.push({ type: 'base', date });
+        (customColumns || []).filter(c => c && c.date === date).forEach(c => {
+            columns.push({ type: 'custom', date: c.date, customId: c.id, gradeType: c.gradeType });
+        });
+    });
+    (customColumns || []).filter(c => c && !allDatesInRange.includes(c.date)).forEach(c => {
+        columns.push({ type: 'custom', date: c.date, customId: c.id, gradeType: c.gradeType });
+    });
+    
+    columns.sort((a, b) => {
+        if (a.date !== b.date) return a.date.localeCompare(b.date);
+        if (a.type === 'base' && b.type !== 'base') return -1;
+        if (a.type !== 'base' && b.type === 'base') return 1;
+        return 0;
+    });
+    
     const monthGroups = {};
-    finalDates.forEach(dateStr => {
-        const monthName = new Date(dateStr + 'T00:00:00').toLocaleString('ru-RU', { month: 'long', year: 'numeric' });
+    columns.forEach(col => {
+        const monthName = new Date(col.date + 'T00:00:00').toLocaleString('ru-RU', { month: 'long', year: 'numeric' });
         if (!monthGroups[monthName]) monthGroups[monthName] = 0;
         monthGroups[monthName]++;
     });
@@ -248,42 +252,68 @@ function renderJournal() {
     }
     html += `</tr><tr>`;
 
-    finalDates.forEach(dateStr => {
-        const hasTest = tests[dateStr] && Object.keys(tests[dateStr]).some(k => k.trim().toLowerCase() === currentSubject.trim().toLowerCase());
-        const dayNum = parseInt(dateStr.split('-')[2]);
-        html += `<th class="date-header" onclick="${isTeacher ? `openDateActionModal('${dateStr}')` : ''}">
-            <div style="font-size:10px; margin-bottom:2px;">${hasTest ? '⚠️' : '🏠'}</div>
-            <div>${dayNum}</div>
-        </th>`;
+    columns.forEach(col => {
+        if (col.type === 'base') {
+            const hasTest = tests[col.date] && Object.keys(tests[col.date]).some(k => k.trim().toLowerCase() === currentSubject.trim().toLowerCase());
+            const dayNum = parseInt(col.date.split('-')[2]);
+            html += `<th class="date-header" onclick="${isTeacher ? `openDateActionModal('${col.date}')` : ''}">
+                <div style="font-size:10px; margin-bottom:2px;">${hasTest ? '⚠️' : '🏠'}</div>
+                <div>${dayNum}</div>
+            </th>`;
+        } else {
+            const dayNum = parseInt(col.date.split('-')[2]);
+            const shortType = col.gradeType.length > 7 ? col.gradeType.substring(0, 6) + '…' : col.gradeType;
+            html += `<th class="date-header custom-col-header">
+                <div>${dayNum}</div>
+                <div style="font-size:8px; color:#b45309; margin-top:2px;">${escapeHtml(shortType)}</div>
+                ${isTeacher ? `<button class="btn-delete-col" onclick="event.stopPropagation(); deleteCustomColumn('${col.customId}')" title="Удалить">✕</button>` : ''}
+            </th>`;
+        }
     });
+    
     html += `</tr></thead><tbody>`;
 
     students.forEach((studentObj, rowIndex) => {
         let rowHtml = `<tr class="journal-row" data-row="${rowIndex}"><td class="student-name">${escapeHtml(studentObj.name)}</td>`;
         
-        finalDates.forEach((dateStr, colIndex) => {
-            const cellData = grades[studentObj.login] && grades[studentObj.login][dateStr] ? grades[studentObj.login][dateStr] : [];
-            const validGrades = Array.isArray(cellData) ? cellData.filter(g => !g.subject || g.subject.trim().toLowerCase() === currentSubject.trim().toLowerCase()) : [];
+        columns.forEach((col, colIndex) => {
+            const cellData = grades[studentObj.login] && grades[studentObj.login][col.date] ? grades[studentObj.login][col.date] : [];
             
-            let displayMark = ''; let isPoint = false; let isTest = false;
+            let validGrades;
+            if (col.type === 'base') {
+                validGrades = Array.isArray(cellData) ? cellData.filter(g => 
+                    !g.subject || g.subject.trim().toLowerCase() === currentSubject.trim().toLowerCase()
+                ) : [];
+            } else {
+                validGrades = Array.isArray(cellData) ? cellData.filter(g => 
+                    (!g.subject || g.subject.trim().toLowerCase() === currentSubject.trim().toLowerCase()) &&
+                    g.gradeType === col.gradeType
+                ) : [];
+            }
+            
+            let displayMark = '', isPoint = false, isTest = false;
             if (validGrades.length > 0) {
                 const last = validGrades[validGrades.length - 1];
                 displayMark = last.mark;
                 isPoint = last.isPoint;
                 isTest = last.gradeType === 'Контрольная работа';
             }
-
+            
             let tdClasses = 'grade-cell';
             if (isPoint) tdClasses += ' cell-point';
             if (isTest) tdClasses += ' cell-test';
-
-            rowHtml += `<td class="${tdClasses}" data-col="${colIndex + 1}" data-login="${studentObj.login}" data-date="${dateStr}"
+            if (col.type === 'custom') tdClasses += ' custom-col-cell';
+            
+            const customTypeAttr = col.type === 'custom' ? `data-customtype="${escapeHtml(col.gradeType)}"` : '';
+            
+            rowHtml += `<td class="${tdClasses}" data-col="${colIndex + 1}" data-login="${studentObj.login}" data-date="${col.date}" ${customTypeAttr}
                         onmouseenter="highlightCell(this, ${colIndex + 1}, ${rowIndex}); showTooltip(event, this)"
                         onmouseleave="removeHighlight(); hideTooltip()" 
                         ${isTeacher ? `onclick="openGradeModalFromCell(this)"` : ''}>
                 ${displayMark ? `<span class="mark-${displayMark}">${displayMark}</span>` : ''}
             </td>`;
         });
+        
         rowHtml += `</tr>`;
         html += rowHtml;
     });
@@ -292,58 +322,51 @@ function renderJournal() {
 }
 
 async function saveNewColumn() {
-    const input = document.getElementById('new-column-date');
-    const date = input.value;
-    
-    console.log('=== saveNewColumn START ===');
-    console.log('date:', date);
-    console.log('currentUser.role:', currentUser.role);
-    console.log('customColumns BEFORE:', customColumns);
+    const dateInput = document.getElementById('new-column-date');
+    const typeInput = document.getElementById('new-column-type');
+    const date = dateInput.value;
+    const gradeType = typeInput.value;
     
     if (!date) return alert('Выберите дату');
+    if (!gradeType) return alert('Выберите тип отметки');
     
     try {
-        const res = await fetch(`${API_URL}/custom-column?t=${Date.now()}`, {
+        const res = await fetch(`${API_URL}/custom-column`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ date, requesterRole: currentUser.role })
+            body: JSON.stringify({ date, gradeType, requesterRole: currentUser.role })
         });
-        const data = await res.json();
-        console.log('Server response:', data);
         
-        if (!data.success) {
-            return alert('Ошибка сервера: ' + (data.message || 'не удалось добавить столбец'));
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            return alert('Ошибка сервера (' + res.status + '): ' + (err.message || 'не удалось'));
         }
+        
+        const data = await res.json();
+        if (!data.success) return alert('Ошибка: ' + (data.message || '?'));
         
         closeModal('add-column-modal');
-        input.value = '';
+        dateInput.value = '';
         
         await fetchData();
-        console.log('customColumns AFTER fetch:', customColumns);
-        
-        if (!customColumns.includes(date)) {
-            return alert('ВНИМАНИЕ!\nДата "' + date + '" отсутствует в customColumns после сохранения.\nТекущий список: ' + JSON.stringify(customColumns));
-        }
-        
         renderJournal();
         
-        const d = new Date(date + 'T00:00:00');
-        const today = new Date();
-        const startDate = new Date(today.getFullYear(), today.getMonth(), 1);
-        const endDate = new Date(today.getFullYear(), today.getMonth() + 2, 0);
-        
-        if (d >= startDate && d <= endDate) {
-            alert(`✓ Дата "${date}" уже отображается в текущем диапазоне сетки.`);
-        } else {
-            alert(`✓ Столбец "${date}" успешно добавлен!`);
-        }
+        alert(`✓ Столбец "${gradeType}" на ${date.split('-').reverse().join('.')} добавлен.\nВсего столбцов: ${data.customColumns.length}`);
     } catch(e) {
-        console.error('saveNewColumn error:', e);
         alert('Ошибка сети: ' + e.message);
     }
 }
 
-// --- РАСПИСАНИЕ ---
+async function deleteCustomColumn(id) {
+    if (!confirm('Удалить этот столбец? Оценки в нём останутся в базовой ячейке.')) return;
+    try {
+        const res = await fetch(`${API_URL}/custom-column/${id}`, { method: 'DELETE' });
+        if (!res.ok) { alert('Ошибка удаления'); return; }
+        await fetchData();
+        renderJournal();
+    } catch(e) { alert('Ошибка сети'); }
+}
+
 function renderSchedule() {
     const content = document.getElementById('content-area');
     if (!currentClass) { content.innerHTML = `<div style="text-align:center; padding:50px;">Нет классов.</div>`; return; }
@@ -457,11 +480,8 @@ function openStudentLessonDetail(date, subject) {
     const hwText = document.getElementById('sl-hw-text');
     const hwFiles = document.getElementById('sl-hw-files');
     
-    if (hw && hw.text) {
-        hwText.innerText = hw.text;
-    } else {
-        hwText.innerText = 'Заданий нет';
-    }
+    if (hw && hw.text) hwText.innerText = hw.text;
+    else hwText.innerText = 'Заданий нет';
     
     hwFiles.innerHTML = '';
     if (hw && hw.files && hw.files.length > 0) {
@@ -609,8 +629,9 @@ function openGradeModalFromCell(el) {
     if (currentUser.role !== 'teacher') return;
     const login = el.dataset.login;
     const date = el.dataset.date;
+    const customType = el.dataset.customtype || null;
     const studentObj = allUsers.find(u => u.login === login);
-    openGradeModal(login, studentObj ? studentObj.name : login, date);
+    openGradeModal(login, studentObj ? studentObj.name : login, date, customType);
 }
 
 async function addLesson() {
@@ -623,7 +644,8 @@ async function addLesson() {
         const topic = document.getElementById('sch-topic').value;
         const teacher = document.getElementById('sch-teacher').value;
         if (!date || !time) { alert('Заполните дату и время'); return; }
-        await fetch(`${API_URL}/schedule`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date, lesson: { classId: currentClass, time, subject, topic, teacher }, requesterRole: currentUser.role }) });
+        const res = await fetch(`${API_URL}/schedule`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date, lesson: { classId: currentClass, time, subject, topic, teacher }, requesterRole: currentUser.role }) });
+        if (!res.ok) { alert('Ошибка сервера'); return; }
         await fetchData(); currentScheduleDate = date; renderSchedule();
     } catch(e) { alert('Ошибка сети'); } finally { if(btn) { btn.disabled = false; btn.innerText = 'Добавить урок'; } }
 }
@@ -717,7 +739,8 @@ async function saveHomeworkFromModal() {
     const btn = document.getElementById('btn-save-hw'); if(btn) { btn.disabled = true; btn.innerText = 'Сохранение...'; }
     try {
         const text = document.getElementById('lm-hw-text').value;
-        await fetch(`${API_URL}/homework`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date: activeLesson.date, subject: activeLesson.subject, text, files: activeLesson.files, requesterRole: currentUser.role }) });
+        const res = await fetch(`${API_URL}/homework`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date: activeLesson.date, subject: activeLesson.subject, text, files: activeLesson.files, requesterRole: currentUser.role }) });
+        if (!res.ok) { alert('Ошибка сохранения ДЗ'); return; }
         if(!homeworks[activeLesson.date]) homeworks[activeLesson.date] = {};
         homeworks[activeLesson.date][activeLesson.subject] = { text, files: activeLesson.files };
         currentLessonText = text; alert('ДЗ сохранено!'); closeModal('lesson-modal');
@@ -739,8 +762,12 @@ function openDateActionModalForHW(type) {
 async function saveHwOrTest() {
     const subject = document.getElementById('ht-subject').value; const text = document.getElementById('ht-text').value;
     try {
-        if (activeDateAction.type === 'hw') await fetch(`${API_URL}/homework`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date: activeDateAction.date, subject, text, files: [], requesterRole: currentUser.role }) });
-        else await fetch(`${API_URL}/test`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date: activeDateAction.date, subject, text, requesterRole: currentUser.role }) });
+        const url = activeDateAction.type === 'hw' ? `${API_URL}/homework` : `${API_URL}/test`;
+        const body = activeDateAction.type === 'hw' 
+            ? { date: activeDateAction.date, subject, text, files: [], requesterRole: currentUser.role }
+            : { date: activeDateAction.date, subject, text, requesterRole: currentUser.role };
+        const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        if (!res.ok) { alert('Ошибка сохранения'); return; }
         await fetchData(); closeModal('hw-test-modal'); renderJournal();
     } catch(e) { alert('Ошибка сети'); }
 }
@@ -811,39 +838,58 @@ async function saveProfile() {
         const newPass = document.getElementById('settings-pass').value;
         if (newPass && !currentPass) return alert('Введите текущий пароль для смены пароля');
         const res = await fetch(`${API_URL}/profile`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ login: currentUser.login, currentPassword: currentPass, newName: document.getElementById('settings-name').value, newPassword: newPass, newAvatar: document.getElementById('avatar-preview').src }) });
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            return alert('Ошибка: ' + (err.message || 'не удалось'));
+        }
         const data = await res.json();
         if (data.success && data.user) {
             currentUser = data.user; localStorage.setItem('mesh_currentUser', JSON.stringify(currentUser)); sessionStorage.setItem('mesh_currentUser', JSON.stringify(currentUser)); updateUserInfo(); alert('Профиль сохранен!');
-        } else alert(data.message || 'Ошибка сохранения');
+        } else alert(data.message || 'Ошибка');
     } catch(e) { alert('Ошибка сети'); }
 }
 
 async function addUser(role) {
     const p = role === 'student' ? 'new-s-' : 'new-t-';
-    const name = document.getElementById(`${p}name`).value; const login = document.getElementById(`${p}login`).value; const password = document.getElementById(`${p}pass`).value;
+    const name = document.getElementById(`${p}name`).value;
+    const login = document.getElementById(`${p}login`).value;
+    const password = document.getElementById(`${p}pass`).value;
     if(!name || !login || !password) return alert('Заполните все поля');
-    const res = await fetch(`${API_URL}/users`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, login, password, role }) });
-    if ((await res.json()).success) { await fetchData(); renderSettings(); } else alert('Логин занят');
+    try {
+        const res = await fetch(`${API_URL}/users`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, login, password, role }) });
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            return alert('Ошибка (' + res.status + '): ' + (err.message || 'не удалось'));
+        }
+        const data = await res.json();
+        if (data.success) { await fetchData(); renderSettings(); alert('Пользователь добавлен'); }
+        else alert('Ошибка: ' + (data.message || '?'));
+    } catch(e) { alert('Ошибка сети'); }
 }
+
 async function deleteUser(login) { if (!confirm('Удалить пользователя?')) return; await fetch(`${API_URL}/users/${login}`, { method: 'DELETE' }); await fetchData(); renderSettings(); }
 async function addSubject() { const subject = document.getElementById('new-subject-name').value.trim(); if (!subject) return; await fetch(`${API_URL}/subjects`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subject }) }); await fetchData(); renderSettings(); }
 
-function openGradeModal(studentLogin, studentName, date) {
+function openGradeModal(studentLogin, studentName, date, presetType) {
     if (currentUser.role !== 'teacher') return;
     activeCell = { studentLogin, studentName, date, selectedGrade: null, editIndex: -1 };
     
     document.getElementById('gm-student-name').innerText = studentName;
     document.getElementById('gm-date').innerText = date;
-    document.getElementById('gm-absent').checked = false; 
+    document.getElementById('gm-absent').checked = false;
     document.getElementById('gm-point').checked = false;
-    document.getElementById('fix-until-box').style.display = 'none'; 
+    document.getElementById('fix-until-box').style.display = 'none';
     document.getElementById('gm-comment').value = '';
-    document.getElementById('gm-date-fix').value = ''; 
-    document.getElementById('gm-type').value = 'Ответ на уроке'; 
+    document.getElementById('gm-date-fix').value = '';
     document.querySelectorAll('.grade-btn-new').forEach(btn => btn.classList.remove('active'));
-
+    
+    document.getElementById('gm-type').value = presetType || 'Ответ на уроке';
+    
     const cellData = grades[studentLogin] && grades[studentLogin][date] ? grades[studentLogin][date] : [];
-    const validGrades = Array.isArray(cellData) ? cellData.filter(g => !g.subject || g.subject.trim().toLowerCase() === currentSubject.trim().toLowerCase()) : [];
+    const validGrades = Array.isArray(cellData) ? cellData.filter(g => 
+        (!g.subject || g.subject.trim().toLowerCase() === currentSubject.trim().toLowerCase()) &&
+        (!presetType || g.gradeType === presetType)
+    ) : [];
     
     if (validGrades.length > 0) {
         const existing = validGrades[validGrades.length - 1];
@@ -853,7 +899,7 @@ function openGradeModal(studentLogin, studentName, date) {
         document.getElementById('gm-absent').checked = existing.mark === 'Н';
         document.getElementById('gm-point').checked = existing.isPoint || false;
         document.getElementById('gm-comment').value = existing.comment || '';
-        document.getElementById('gm-type').value = existing.gradeType || 'Ответ на уроке';
+        document.getElementById('gm-type').value = existing.gradeType || presetType || 'Ответ на уроке';
         
         if (existing.isPoint) {
             document.getElementById('fix-until-box').style.display = 'block';
@@ -863,7 +909,7 @@ function openGradeModal(studentLogin, studentName, date) {
         const btn = Array.from(document.querySelectorAll('.grade-btn-new')).find(b => b.innerText === existing.mark);
         if (btn) btn.classList.add('active');
     }
-
+    
     document.getElementById('grade-modal').classList.add('active');
 }
 
@@ -873,24 +919,33 @@ async function saveGrade() {
     if (currentUser.role !== 'teacher') return alert('Только учитель может ставить оценки');
     const btn = document.getElementById('btn-save-grade'); if(btn) { btn.disabled = true; btn.innerText = 'Добавление...'; }
     try {
-        const isAbsent = document.getElementById('gm-absent').checked; const isPoint = document.getElementById('gm-point').checked;
-        const comment = document.getElementById('gm-comment').value; const type = document.getElementById('gm-type').value; const dateFix = document.getElementById('gm-date-fix').value;
+        const isAbsent = document.getElementById('gm-absent').checked;
+        const isPoint = document.getElementById('gm-point').checked;
+        const comment = document.getElementById('gm-comment').value;
+        const type = document.getElementById('gm-type').value;
+        const dateFix = document.getElementById('gm-date-fix').value;
         let gradeData = null;
         if (isAbsent) gradeData = { mark: 'Н', gradeType: 'Не был' };
         else if (activeCell.selectedGrade) gradeData = { mark: activeCell.selectedGrade, isPoint, comment, gradeType: type, dateFix, subject: currentSubject };
         else { alert('Выберите оценку!'); return; }
         
-        await fetch(`${API_URL}/grade`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ studentLogin: activeCell.studentLogin, date: activeCell.date, gradeData, requesterRole: currentUser.role, updateIndex: activeCell.editIndex }) });
+        const res = await fetch(`${API_URL}/grade`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ studentLogin: activeCell.studentLogin, date: activeCell.date, gradeData, requesterRole: currentUser.role, updateIndex: activeCell.editIndex }) });
+        
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            return alert('Ошибка (' + res.status + '): ' + (err.message || 'не удалось'));
+        }
+        
+        const data = await res.json();
+        if (!data.success) return alert('Ошибка: ' + (data.message || '?'));
+        
         await fetchData(); closeModal('grade-modal'); renderJournal();
-    } catch (e) { alert('Ошибка сети'); } finally { if(btn) { btn.disabled = false; btn.innerText = 'Добавить'; } }
+    } catch (e) { alert('Ошибка сети: ' + e.message); } finally { if(btn) { btn.disabled = false; btn.innerText = 'Добавить'; } }
 }
 
 async function deleteGrade() {
-    if (activeCell.editIndex === undefined || activeCell.editIndex < 0) {
-        return alert('Нет сохраненной оценки для удаления');
-    }
+    if (activeCell.editIndex === undefined || activeCell.editIndex < 0) return alert('Нет сохраненной оценки для удаления');
     if (!confirm('Удалить эту оценку?')) return;
-    
     try {
         await fetch(`${API_URL}/grade/${activeCell.studentLogin}/${activeCell.date}/${activeCell.editIndex}`, { method: 'DELETE' });
         await fetchData(); closeModal('grade-modal'); renderJournal();
