@@ -6,11 +6,11 @@ let customSchedule = {};
 let classes = [];
 let allUsers = [];
 let subjectsList = [];
-let customColumns = []; // Массив для добавленных столбцов
+let customColumns = [];
 let currentClass = '';
 let currentSubject = '';
 let currentScheduleDate = ''; 
-let activeCell = { studentLogin: null, studentName: null, date: null, selectedGrade: null };
+let activeCell = { studentLogin: null, studentName: null, date: null, selectedGrade: null, editIndex: -1 };
 let activeLesson = { date: null, subject: null, files: [] };
 let activeDateAction = { date: null, type: null };
 let currentLessonText = '';
@@ -96,6 +96,8 @@ async function fetchData() {
         const [dataRes, classesRes, usersRes, subjectsRes] = await Promise.all([
             fetch(`${API_URL}/data`), fetch(`${API_URL}/classes`), fetch(`${API_URL}/users`), fetch(`${API_URL}/subjects`)
         ]);
+        if (!dataRes.ok || !usersRes.ok) throw new Error('Ошибка сервера');
+
         const data = await dataRes.json();
         grades = data.grades || {}; homeworks = data.homeworks || {}; tests = data.tests || {};
         customSchedule = data.customSchedule || {};
@@ -105,7 +107,10 @@ async function fetchData() {
         subjectsList = await subjectsRes.json() || [];
         currentClass = classes.length > 0 ? classes[0] : '';
         currentSubject = subjectsList.length > 0 ? subjectsList[0] : '';
-    } catch (e) { console.error('Ошибка загрузки:', e); }
+    } catch (e) { 
+        console.error('Ошибка загрузки:', e); 
+        alert('КРИТИЧЕСКАЯ ОШИБКА!\n\nНе удалось загрузить данные с сервера.\n\n1. Убедитесь, что сервер запущен (npm start).\n2. Открывайте сайт по адресу http://localhost:3000\n3. Не открывайте файл index.html двойным кликом.');
+    }
 }
 
 async function login() {
@@ -122,7 +127,7 @@ async function login() {
             await initApp(); 
         } 
         else alert(data.message);
-    } catch(e) { alert('Сервер недоступен.'); }
+    } catch(e) { alert('Сервер недоступен. Запустите npm start.'); }
 }
 
 function logout() {
@@ -151,20 +156,28 @@ function buildMenu() {
     const menu = document.getElementById('sidebar-menu');
     if (currentUser.role === 'teacher') {
         menu.innerHTML = `
-            <div class="menu-item active" onclick="switchTab('journal')"><div class="menu-item-left"><span class="icon">📓</span> Журналы</div></div>
-            <div class="menu-item" onclick="switchTab('schedule')"><div class="menu-item-left"><span class="icon">📅</span> Расписание</div></div>
-            <div class="menu-item" onclick="switchTab('settings')"><div class="menu-item-left"><span class="icon">⚙️</span> Настройки</div></div>`;
+            <div class="menu-item active" data-tab="journal" onclick="switchTab('journal', this)"><div class="menu-item-left"><span class="icon">📓</span> Журналы</div></div>
+            <div class="menu-item" data-tab="schedule" onclick="switchTab('schedule', this)"><div class="menu-item-left"><span class="icon">📅</span> Расписание</div></div>
+            <div class="menu-item" data-tab="settings" onclick="switchTab('settings', this)"><div class="menu-item-left"><span class="icon">⚙️</span> Настройки</div></div>`;
     } else {
         menu.innerHTML = `
-            <div class="menu-item active" onclick="switchTab('schedule')"><div class="menu-item-left"><span class="icon">📅</span> Расписание</div></div>
-            <div class="menu-item" onclick="switchTab('student_grades')"><div class="menu-item-left"><span class="icon">⭐</span> Мои оценки</div></div>
-            <div class="menu-item" onclick="switchTab('student_hw')"><div class="menu-item-left"><span class="icon">📝</span> Домашние задания</div></div>
-            <div class="menu-item" onclick="switchTab('settings')"><div class="menu-item-left"><span class="icon">⚙️</span> Настройки</div></div>`;
+            <div class="menu-item active" data-tab="schedule" onclick="switchTab('schedule', this)"><div class="menu-item-left"><span class="icon">📅</span> Расписание</div></div>
+            <div class="menu-item" data-tab="student_grades" onclick="switchTab('student_grades', this)"><div class="menu-item-left"><span class="icon">⭐</span> Мои оценки</div></div>
+            <div class="menu-item" data-tab="student_hw" onclick="switchTab('student_hw', this)"><div class="menu-item-left"><span class="icon">📝</span> Домашние задания</div></div>
+            <div class="menu-item" data-tab="settings" onclick="switchTab('settings', this)"><div class="menu-item-left"><span class="icon">⚙️</span> Настройки</div></div>`;
     }
 }
 
-function switchTab(tab) {
+function switchTab(tab, element) {
+    // ИСПРАВЛЕНИЕ: активный класс теперь ставится всегда
     document.querySelectorAll('.menu-item').forEach(el => el.classList.remove('active'));
+    if (element) {
+        element.classList.add('active');
+    } else {
+        const tabEl = document.querySelector(`.menu-item[data-tab="${tab}"]`);
+        if (tabEl) tabEl.classList.add('active');
+    }
+
     if (window.innerWidth <= 768) document.getElementById('sidebar').classList.remove('open');
     if (tab === 'schedule') renderSchedule();
     else if (tab === 'journal') renderJournal();
@@ -184,7 +197,6 @@ function renderJournal() {
     const isTeacher = currentUser.role === 'teacher';
     const students = allUsers.filter(u => u.role === 'student');
     
-    // Собираем все даты (стандартные + кастомные)
     const dateList = [];
     const today = new Date();
     const startDate = new Date(today.getFullYear(), today.getMonth(), 1);
@@ -196,13 +208,9 @@ function renderJournal() {
         d.setDate(d.getDate() + 1);
     }
     
-    // Добавляем кастомные столбцы
     customColumns.forEach(cd => { if (!dateList.includes(cd)) dateList.push(cd); });
-    
-    // Сортируем по дате
     dateList.sort((a, b) => new Date(a) - new Date(b));
 
-    // Группировка
     const monthGroups = {};
     dateList.forEach(dateStr => {
         const monthName = new Date(dateStr).toLocaleString('ru-RU', { month: 'long' });
@@ -272,17 +280,19 @@ function renderJournal() {
     content.innerHTML = html;
 }
 
-function saveNewColumn() {
+async function saveNewColumn() {
     const date = document.getElementById('new-column-date').value;
     if(!date) return alert('Выберите дату');
     
-    fetch(`${API_URL}/custom-column`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date, requesterRole: currentUser.role }) })
-    .then(r => r.json()).then(data => {
+    try {
+        const res = await fetch(`${API_URL}/custom-column`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date, requesterRole: currentUser.role }) });
+        const data = await res.json();
         if(data.success) {
             closeModal('add-column-modal');
-            fetchData().then(() => renderJournal());
+            await fetchData();
+            renderJournal();
         }
-    });
+    } catch(e) { alert('Ошибка сети'); }
 }
 
 // --- РАСПИСАНИЕ ---
@@ -315,7 +325,6 @@ function renderSchedule() {
         monday.setDate(monday.getDate() + 1);
     }
 
-    // Получаем оценки ученика
     const myGrades = isStudent ? (grades[currentUser.login] || {}) : {};
 
     let html = `
@@ -324,7 +333,7 @@ function renderSchedule() {
                 <div style="font-size:18px; font-weight:bold;">Расписание уроков</div>
                 <div style="display:flex; align-items:center; gap:5px; border:1px solid var(--border-color); padding:5px 10px; border-radius:6px;">
                     <button class="btn-text" onclick="changeWeek(-7)" style="font-size:16px;">‹</button>
-                    <span style="font-size:14px; font-weight:500;">${dayDates[0].displayDate} – ${dayDates[5].displayDate}</span>
+                    <input type="date" value="${currentScheduleDate}" onchange="currentScheduleDate = this.value; renderSchedule()" style="border:none; background:transparent; font-size:14px; outline:none; color:var(--text-color);">
                     <button class="btn-text" onclick="changeWeek(7)" style="font-size:16px;">›</button>
                 </div>
             </div>
@@ -352,27 +361,30 @@ function renderSchedule() {
                             let topPos = (hour - 7) * 100;
                             if (topPos < 0) topPos = 0;
 
-                            // Поиск оценки ученика
                             let gradeBadge = '';
                             if (isStudent) {
                                 const dayGrades = myGrades[dayObj.dateStr] || [];
                                 const foundGrade = dayGrades.find(g => g.subject === lesson.subject);
                                 if (foundGrade) {
                                     const color = foundGrade.mark === '5' ? '#16a34a' : foundGrade.mark === '4' ? '#2563eb' : foundGrade.mark === '3' ? '#d97706' : '#dc2626';
-                                    const safeGradeJson = escapeHtml(JSON.stringify(foundGrade));
-                                    gradeBadge = `<div class="student-grade-badge" style="color:${color}" onclick="event.stopPropagation(); showStudentGradeDetail('${safeGradeJson}')">${foundGrade.mark}</div>`;
+                                    gradeBadge = `<div class="student-grade-badge" style="color:${color}" data-date="${dayObj.dateStr}" data-subject="${escapeHtml(lesson.subject)}" onclick="event.stopPropagation(); showStudentGradeDetail(this.dataset.date, this.dataset.subject)">${foundGrade.mark}</div>`;
                                 }
                             }
 
-                            return `<div class="schedule-lesson-card" style="top: ${topPos + 5}px; height: 90px;" onclick="${isStudent ? `openStudentLessonDetail('${dayObj.dateStr}', '${escapeHtml(lesson.subject)}', '${escapeHtml(lesson.teacher || '')}', '${escapeHtml(lesson.topic || '')}')` : ''}">
+                            // ИСПРАВЛЕНИЕ: используем data-атрибуты для безопасной передачи данных
+                            const safeSubject = escapeHtml(lesson.subject);
+                            const safeTeacher = escapeHtml(lesson.teacher || 'Учитель');
+                            
+                            return `<div class="schedule-lesson-card" style="top: ${topPos + 5}px; height: 90px;" data-date="${dayObj.dateStr}" data-subject="${safeSubject}" onclick="${isStudent ? 'openStudentLessonDetail(this.dataset.date, this.dataset.subject)' : ''}">
                                 ${gradeBadge}
                                 <div class="time">${lesson.time}</div>
-                                <div class="subject">${escapeHtml(lesson.subject)}</div>
-                                <div style="color:#64748b; font-size:9px;">каб. ${escapeHtml(lesson.teacher ? '12' : '')}</div>
+                                <div class="subject">${safeSubject}</div>
+                                <div style="color:#64748b; font-size:9px;">${safeTeacher}</div>
                                 ${isTeacher ? `
                                 <div class="hover-actions">
                                     <button onclick="event.stopPropagation(); switchTab('journal')">К журналу</button>
-                                    <button onclick="event.stopPropagation(); openLessonModal('${dayObj.dateStr}', '${escapeHtml(lesson.subject)}')">К уроку</button>
+                                    <button data-date="${dayObj.dateStr}" data-subject="${safeSubject}" onclick="event.stopPropagation(); openLessonModal(this.dataset.date, this.dataset.subject)">К уроку</button>
+                                    <button data-date="${dayObj.dateStr}" data-index="${index}" onclick="event.stopPropagation(); deleteLesson(this.dataset.date, parseInt(this.dataset.index))" style="color:red; border-color:red;">Удалить</button>
                                 </div>` : ''}
                             </div>`;
                         }).join('')}
@@ -407,44 +419,52 @@ function renderSchedule() {
 }
 
 // --- МОДАЛКА УРОКА ДЛЯ УЧЕНИКА ---
-function openStudentLessonDetail(date, subject, teacher, topic) {
-    document.getElementById('sl-title').innerText = subject;
+function openStudentLessonDetail(date, subject) {
+    const lessons = (customSchedule[date] || []).filter(l => l.classId === currentClass);
+    const lesson = lessons.find(l => l.subject === subject);
+    if (!lesson) return;
+
+    document.getElementById('sl-title').innerText = lesson.subject;
     document.getElementById('sl-date').innerText = date.split('-').reverse().join('.');
-    document.getElementById('sl-teacher').innerText = teacher || 'Не указан';
-    document.getElementById('sl-topic').innerText = topic || 'Тема не указана';
+    document.getElementById('sl-teacher').innerText = lesson.teacher || 'Не указан';
+    document.getElementById('sl-topic').innerText = lesson.topic || 'Тема не указана';
     
-    const hw = homeworks[date] && homeworks[date][subject] ? homeworks[date][subject] : null;
+    const hw = homeworks[date] && homeworks[date][lesson.subject] ? homeworks[date][lesson.subject] : null;
     const hwText = document.getElementById('sl-hw-text');
     const hwFiles = document.getElementById('sl-hw-files');
     
     if (hw && hw.text) {
         hwText.innerText = hw.text;
-        hwFiles.innerHTML = '';
-        if (hw.files && hw.files.length > 0) {
-            hw.files.forEach(f => {
-                // Если файл сохранен как объект {name, data}
-                const fileName = f.name || f;
-                const fileData = f.data || '#';
-                hwFiles.innerHTML += `<a href="${fileData}" download="${fileName}" style="display:inline-block; padding:8px 12px; background:var(--primary-blue); color:white; text-decoration:none; border-radius:6px; font-size:12px;">📎 Скачать ${fileName}</a>`;
-            });
-        }
     } else {
         hwText.innerText = 'Заданий нет';
-        hwFiles.innerHTML = '';
     }
+    
+    hwFiles.innerHTML = '';
+    if (hw && hw.files && hw.files.length > 0) {
+        hw.files.forEach(f => {
+            const fileName = f.name || f;
+            const fileData = f.data || '';
+            if (fileData) {
+                hwFiles.innerHTML += `<a href="${fileData}" download="${escapeHtml(fileName)}" style="display:inline-block; padding:8px 12px; background:var(--primary-blue); color:white; text-decoration:none; border-radius:6px; font-size:12px; margin:3px 0;">📎 Скачать ${escapeHtml(fileName)}</a>`;
+            }
+        });
+    }
+    
     document.getElementById('student-lesson-modal').classList.add('active');
 }
 
 // --- МОДАЛКА ОЦЕНКИ ДЛЯ УЧЕНИКА ---
-function showStudentGradeDetail(gradeJsonStr) {
-    try {
-        const g = JSON.parse(gradeJsonStr);
-        document.getElementById('sg-mark').innerText = g.mark;
-        document.getElementById('sg-mark').style.color = g.mark === '5' ? '#16a34a' : g.mark === '4' ? '#2563eb' : g.mark === '3' ? '#d97706' : '#dc2626';
-        document.getElementById('sg-type').innerText = g.gradeType || 'Ответ на уроке';
-        document.getElementById('sg-comment').innerText = g.comment ? `"${g.comment}"` : '';
-        document.getElementById('student-grade-modal').classList.add('active');
-    } catch(e) { console.error('Ошибка парсинга оценки', e); }
+function showStudentGradeDetail(date, subject) {
+    const dayGrades = grades[currentUser.login] && grades[currentUser.login][date] ? grades[currentUser.login][date] : [];
+    const matchingGrades = dayGrades.filter(g => g.subject === subject);
+    if (matchingGrades.length === 0) return;
+    
+    const g = matchingGrades[matchingGrades.length - 1];
+    document.getElementById('sg-mark').innerText = g.mark;
+    document.getElementById('sg-mark').style.color = g.mark === '5' ? '#16a34a' : g.mark === '4' ? '#2563eb' : g.mark === '3' ? '#d97706' : '#dc2626';
+    document.getElementById('sg-type').innerText = g.gradeType || 'Ответ на уроке';
+    document.getElementById('sg-comment').innerText = g.comment ? `"${g.comment}"` : '';
+    document.getElementById('student-grade-modal').classList.add('active');
 }
 
 // --- МОИ ОЦЕНКИ (Ученик) ---
@@ -472,7 +492,7 @@ function renderStudentGrades() {
 
     for (const [subject, data] of Object.entries(subjectsData)) {
         const avg = data.count > 0 ? (data.total / data.count).toFixed(2) : '-';
-        html += `<div class="subject-card" onclick="openSubjectGrades('${subject.replace(/'/g, "\\'")}')">
+        html += `<div class="subject-card" data-subject="${escapeHtml(subject)}" onclick="openSubjectGrades(this.dataset.subject)">
                 <div class="subject-title">${escapeHtml(subject)}</div>
                 <div class="subject-avg">${avg}</div>
             </div>`;
@@ -525,9 +545,22 @@ function renderStudentHW() {
                 if(hw && hw.text) {
                     html += `<div style="background:var(--card-bg); padding:15px; border-radius:8px; margin-bottom:10px; box-shadow:0 1px 3px rgba(0,0,0,0.1);">
                         <div style="font-weight:bold; margin-bottom:5px;">${escapeHtml(subject)} <span style="color:#64748b; font-weight:normal; font-size:12px;">(${date.split('-').reverse().join('.')})</span></div>
-                        <div style="background:var(--bg-gray); padding:10px; border-radius:6px; font-size:14px; white-space:pre-wrap;">${escapeHtml(hw.text)}</div>
-                        ${hw.files && hw.files.length > 0 ? `<div style="margin-top:5px; font-size:12px; color:var(--primary-blue);">📎 Прикреплено файлов: ${hw.files.length}</div>` : ''}
-                    </div>`;
+                        <div style="background:var(--bg-gray); padding:10px; border-radius:6px; font-size:14px; white-space:pre-wrap;">${escapeHtml(hw.text)}</div>`;
+                    
+                    // ИСПРАВЛЕНИЕ: Добавлены ссылки на скачивание файлов
+                    if (hw.files && hw.files.length > 0) {
+                        html += `<div style="margin-top:10px; display:flex; flex-wrap:wrap; gap:8px;">`;
+                        hw.files.forEach(f => {
+                            const fileName = f.name || f;
+                            const fileData = f.data || '';
+                            if (fileData) {
+                                html += `<a href="${fileData}" download="${escapeHtml(fileName)}" style="display:inline-block; padding:6px 12px; background:var(--primary-blue); color:white; text-decoration:none; border-radius:6px; font-size:13px;">📎 Скачать ${escapeHtml(fileName)}</a>`;
+                            }
+                        });
+                        html += `</div>`;
+                    }
+                    
+                    html += `</div>`;
                 }
             });
         }
@@ -577,8 +610,10 @@ async function addLesson() {
 
 async function deleteLesson(date, index) {
     if (!confirm('Удалить урок?')) return;
-    await fetch(`${API_URL}/schedule/${date}/${index}`, { method: 'DELETE' });
-    await fetchData(); renderSchedule();
+    try {
+        await fetch(`${API_URL}/schedule/${date}/${index}?role=${currentUser.role}`, { method: 'DELETE' });
+        await fetchData(); renderSchedule();
+    } catch(e) { alert('Ошибка сети'); }
 }
 
 function openLessonModal(date, subject) {
@@ -636,20 +671,26 @@ function initHomeworkForm() {
     renderHomeworkPane({ text: '', files: [] }); 
 }
 
-// Чтение файла как Base64 для скачивания учеником
-function handleFileAttach(event) {
+// ИСПРАВЛЕНИЕ: Файлы теперь читаются асинхронно, гарантированно успевают загрузиться
+async function handleFileAttach(event) {
     const files = event.target.files;
     const container = document.getElementById('lm-files-container');
     for (let i = 0; i < files.length; i++) {
         const file = files[i];
         if (file.size > 2 * 1024 * 1024) { alert(`Файл ${file.name} слишком большой (макс 2 МБ)`); continue; }
         
-        const reader = new FileReader();
-        reader.onload = function(e) {
-            activeLesson.files.push({ name: file.name, data: e.target.result });
+        try {
+            const data = await new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = e => resolve(e.target.result);
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+            activeLesson.files.push({ name: file.name, data });
             container.innerHTML += `<div class="file-chip" style="background:var(--border-color); padding:5px 10px; border-radius:15px; font-size:12px; margin-bottom:5px;">📎 ${escapeHtml(file.name)}</div>`;
-        };
-        reader.readAsDataURL(file);
+        } catch(e) {
+            alert(`Не удалось прочитать файл ${file.name}`);
+        }
     }
 }
 
@@ -768,17 +809,46 @@ async function addUser(role) {
 async function deleteUser(login) { if (!confirm('Удалить пользователя?')) return; await fetch(`${API_URL}/users/${login}`, { method: 'DELETE' }); await fetchData(); renderSettings(); }
 async function addSubject() { const subject = document.getElementById('new-subject-name').value.trim(); if (!subject) return; await fetch(`${API_URL}/subjects`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subject }) }); await fetchData(); renderSettings(); }
 
+// ИСПРАВЛЕНИЕ: подгрузка существующей оценки
 function openGradeModal(studentLogin, studentName, date) {
     if (currentUser.role !== 'teacher') return;
-    activeCell = { studentLogin, studentName, date, selectedGrade: null };
+    activeCell = { studentLogin, studentName, date, selectedGrade: null, editIndex: -1 };
+    
     document.getElementById('gm-student-name').innerText = studentName;
     document.getElementById('gm-date').innerText = date;
-    document.getElementById('gm-absent').checked = false; document.getElementById('gm-point').checked = false;
-    document.getElementById('fix-until-box').style.display = 'none'; document.getElementById('gm-comment').value = '';
-    document.getElementById('gm-date-fix').value = ''; document.getElementById('gm-type').value = 'Ответ на уроке'; 
+    document.getElementById('gm-absent').checked = false; 
+    document.getElementById('gm-point').checked = false;
+    document.getElementById('fix-until-box').style.display = 'none'; 
+    document.getElementById('gm-comment').value = '';
+    document.getElementById('gm-date-fix').value = ''; 
+    document.getElementById('gm-type').value = 'Ответ на уроке'; 
     document.querySelectorAll('.grade-btn-new').forEach(btn => btn.classList.remove('active'));
+
+    const cellData = grades[studentLogin] && grades[studentLogin][date] ? grades[studentLogin][date] : [];
+    const validGrades = Array.isArray(cellData) ? cellData.filter(g => !g.subject || g.subject === currentSubject) : [];
+    
+    if (validGrades.length > 0) {
+        const existing = validGrades[validGrades.length - 1];
+        activeCell.editIndex = cellData.lastIndexOf(existing);
+        activeCell.selectedGrade = existing.mark;
+        
+        document.getElementById('gm-absent').checked = existing.mark === 'Н';
+        document.getElementById('gm-point').checked = existing.isPoint || false;
+        document.getElementById('gm-comment').value = existing.comment || '';
+        document.getElementById('gm-type').value = existing.gradeType || 'Ответ на уроке';
+        
+        if (existing.isPoint) {
+            document.getElementById('fix-until-box').style.display = 'block';
+            document.getElementById('gm-date-fix').value = existing.dateFix || '';
+        }
+        
+        const btn = Array.from(document.querySelectorAll('.grade-btn-new')).find(b => b.innerText === existing.mark);
+        if (btn) btn.classList.add('active');
+    }
+
     document.getElementById('grade-modal').classList.add('active');
 }
+
 function selectGradeBtn(btn, grade) { document.querySelectorAll('.grade-btn-new').forEach(b => b.classList.remove('active')); btn.classList.add('active'); activeCell.selectedGrade = grade; }
 
 async function saveGrade() {
@@ -791,18 +861,23 @@ async function saveGrade() {
         if (isAbsent) gradeData = { mark: 'Н', gradeType: 'Не был' };
         else if (activeCell.selectedGrade) gradeData = { mark: activeCell.selectedGrade, isPoint, comment, gradeType: type, dateFix, subject: currentSubject };
         else { alert('Выберите оценку!'); return; }
-        await fetch(`${API_URL}/grade`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ studentLogin: activeCell.studentLogin, date: activeCell.date, gradeData, requesterRole: currentUser.role }) });
+        
+        await fetch(`${API_URL}/grade`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ studentLogin: activeCell.studentLogin, date: activeCell.date, gradeData, requesterRole: currentUser.role, updateIndex: activeCell.editIndex }) });
         await fetchData(); closeModal('grade-modal'); renderJournal();
     } catch (e) { alert('Ошибка сети'); } finally { if(btn) { btn.disabled = false; btn.innerText = 'Добавить'; } }
 }
 
+// ИСПРАВЛЕНИЕ: удаление конкретной оценки, а не последней
 async function deleteGrade() {
-    if(!confirm('Удалить последнюю оценку?')) return;
-    const cellData = grades[activeCell.studentLogin] && grades[activeCell.studentLogin][activeCell.date] ? grades[activeCell.studentLogin][activeCell.date] : [];
-    if (!Array.isArray(cellData) || cellData.length === 0) return closeModal('grade-modal');
-    const index = cellData.length - 1;
-    await fetch(`${API_URL}/grade/${activeCell.studentLogin}/${activeCell.date}/${index}`, { method: 'DELETE' });
-    await fetchData(); closeModal('grade-modal'); renderJournal();
+    if (activeCell.editIndex === undefined || activeCell.editIndex < 0) {
+        return alert('Нет сохраненной оценки для удаления');
+    }
+    if (!confirm('Удалить эту оценку?')) return;
+    
+    try {
+        await fetch(`${API_URL}/grade/${activeCell.studentLogin}/${activeCell.date}/${activeCell.editIndex}`, { method: 'DELETE' });
+        await fetchData(); closeModal('grade-modal'); renderJournal();
+    } catch(e) { alert('Ошибка сети'); }
 }
 
 async function deleteAllGrades() {
