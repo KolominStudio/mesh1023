@@ -75,18 +75,40 @@ app.get('/api/data', (req, res) => {
     res.json({ grades: db.grades, homeworks: db.homeworks || {}, tests: db.tests || {}, customSchedule: db.customSchedule || {}, subjects: db.subjects || [] });
 });
 
+// Обновлено для поддержки массива оценок в одной ячейке
 app.post('/api/grade', (req, res) => {
     const db = readDB();
     if (!db.grades[req.body.student]) db.grades[req.body.student] = {};
-    if (req.body.gradeData === null) delete db.grades[req.body.student][req.body.date]; 
-    else db.grades[req.body.student][req.body.date] = req.body.gradeData; 
+    
+    if (req.body.gradeData === null) {
+        delete db.grades[req.body.student][req.body.date]; 
+    } else {
+        if (!Array.isArray(db.grades[req.body.student][req.body.date])) {
+            db.grades[req.body.student][req.body.date] = [];
+        }
+        db.grades[req.body.student][req.body.date].push(req.body.gradeData);
+    }
     writeDB(db); res.json({ success: true });
+});
+
+app.delete('/api/grade/:student/:date/:index', (req, res) => {
+    const db = readDB();
+    const { student, date, index } = req.params;
+    if (db.grades[student] && db.grades[student][date]) {
+        db.grades[student][date].splice(index, 1);
+        if (db.grades[student][date].length === 0) delete db.grades[student][date];
+        writeDB(db);
+    }
+    res.json({ success: true });
 });
 
 app.post('/api/homework', (req, res) => {
     const db = readDB();
     if (!db.homeworks[req.body.date]) db.homeworks[req.body.date] = {};
-    db.homeworks[req.body.date][req.body.subject] = req.body.text;
+    db.homeworks[req.body.date][req.body.subject] = { 
+        text: req.body.text, 
+        files: req.body.files || [] 
+    };
     writeDB(db); res.json({ success: true });
 });
 
